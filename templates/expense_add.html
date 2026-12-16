@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Add expense</h1>
+    <p>Normal expense or salary payment</p>
+  </div>
+  <a class="btn ghost js-back-button" href="{{ url_for('expense_dashboard') }}" data-fallback="{{ url_for('expense_dashboard') }}">Back</a>
+</div>
+
+<section class="card">
+  <form class="stack" method="post">
+    {% if error %}
+    <div class="alert">{{ error }}</div>
+    {% endif %}
+
+    <div class="grid two">
+      <label>
+        Expense no
+        <input type="text" value="{{ expense_no }}" readonly>
+      </label>
+      <label id="staffLabel">
+        Staff no
+        <div style="display:flex; align-items:center; gap:12px;">
+          <select name="staff_no"
+                id="staffNo"
+                disabled
+                onchange="loadStaffInfo()"
+                style="flex:1;">
+            <option value="">-- Select Staff --</option>
+            {% for s in staffs %}
+              <option value="{{ s.tailor_code }}">
+                {{ s.tailor_code }}
+              </option>
+            {% endfor %}
+          </select>
+
+          <label style="display:flex; align-items:center; gap:6px; font-weight:500; white-space:nowrap;">
+            <input type="checkbox"
+                  name="is_salary"
+                  value="1"
+                  id="salaryCheck"
+                  onchange="toggleSalary()">
+            Salary Payment
+          </label>
+        </div>
+      </label>
+
+      <div id="staffInfoBox" class="grid two" style="display:none; grid-column: 1 / -1;">
+        <label>
+          Staff name
+          <input type="text" id="staffNameView" readonly>
+        </label>
+        <label>
+          Phone
+          <input type="text" id="staffPhoneView" readonly>
+        </label>
+        <label>
+          Role
+          <input type="text" id="staffRoleView" readonly>
+        </label>
+        <label>
+          Status
+          <input type="text" id="staffStatusView" readonly>
+        </label>
+      </div>
+
+      <label id="nameLabel">
+        <span id="nameText">Description</span>
+        <input type="text" name="expense_name" id="nameInput" required>
+      </label>
+
+      <label id="amountLabel">
+        <span id="amountText">Expense amount</span>
+        <input type="number"
+              step="0.01"
+              name="expense_amount"
+              id="amountInput"
+              required>
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="submit">Save & Print</button>
+    </div>
+  </form>
+</section>
+
+<script>
+function loadStaffInfo() {
+  const staffCode = document.getElementById("staffNo").value;
+  const nameInput = document.getElementById("nameInput");
+  const box = document.getElementById("staffInfoBox");
+  const nameView = document.getElementById("staffNameView");
+  const phoneView = document.getElementById("staffPhoneView");
+  const roleView = document.getElementById("staffRoleView");
+  const statusView = document.getElementById("staffStatusView");
+
+  if (!staffCode) {
+    nameInput.value = "";
+    nameView.value = "";
+    phoneView.value = "";
+    roleView.value = "";
+    statusView.value = "";
+    box.style.display = "none";
+    return;
+  }
+
+  fetch(`/api/staff/${staffCode}`)
+    .then(res => res.json())
+    .then(data => {
+      nameInput.value = data.name || "";
+      nameView.value = data.name || "";
+      phoneView.value = data.phone || "";
+      roleView.value = data.role || "";
+      statusView.value = data.status || "";
+      box.style.display = "";
+    });
+}
+
+function toggleSalary() {
+  const salary = document.getElementById("salaryCheck").checked;
+
+  const staffNo = document.getElementById("staffNo");
+  const nameInput = document.getElementById("nameInput");
+  const amountInput = document.getElementById("amountInput");
+  const box = document.getElementById("staffInfoBox");
+
+  const nameText = document.getElementById("nameText");
+  const amountText = document.getElementById("amountText");
+
+  if (salary) {
+    staffNo.disabled = false;
+    staffNo.required = true;
+
+    nameInput.readOnly = true;
+    nameInput.value = "";
+
+    nameText.innerText = "Staff name";
+    amountText.innerText = "Salary amount";
+
+    amountInput.name = "salary_amount";
+    amountInput.value = "";
+    if (staffNo.value) {
+      loadStaffInfo();
+    }
+  } else {
+    staffNo.disabled = true;
+    staffNo.required = false;
+    staffNo.value = "";
+
+    nameInput.readOnly = false;
+    nameInput.value = "";
+
+    nameText.innerText = "Description";
+    amountText.innerText = "Expense amount";
+
+    amountInput.name = "expense_amount";
+    amountInput.value = "";
+    box.style.display = "none";
+  }
+}
+</script>
+
+
+{% endblock %}

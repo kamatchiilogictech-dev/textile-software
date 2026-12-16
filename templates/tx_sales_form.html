@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi bi-bag-heart"></i> {{ 'Edit Sales Order' if order else 'New Sales Order' }}</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; <a href="{{ url_for('textile.sales_list') }}">Sales Orders</a> &rsaquo; {{ 'Edit' if order else 'New' }}</div>
+  </div>
+  <a class="btn ghost" href="{{ url_for('textile.sales_list') }}">Back</a>
+</div>
+
+<form method="post" id="txForm">
+  {% if error %}<div class="tx-alert">{{ error }}</div>{% endif %}
+  <section class="tx-panel">
+    <h3><i class="bi bi-person-lines-fill"></i> Order Details</h3>
+    <div class="tx-form-grid">
+      <label>Order ID<input type="text" value="{{ order.order_no if order else next_no }}" readonly></label>
+      <label>Customer Name<input type="text" name="customer_name" list="txCustomers" required value="{{ order.customer_name if order else request.form.get('customer_name', '') }}">
+        <datalist id="txCustomers">{% for c in customers %}<option value="{{ c.customer_name }}">{% endfor %}</datalist></label>
+      <label>Order Date<input type="date" name="order_date" value="{{ order.order_date.isoformat() if order and order.order_date else today }}"></label>
+      <label>Status<select name="status">{% for s in statuses %}<option {% if order and order.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    </div>
+  </section>
+
+  <section class="tx-panel">
+    <h3><i class="bi bi-box-seam"></i> Order Items</h3>
+    <div class="tx-table-wrap"><table class="tx-table tx-items" id="txItems">
+      <thead><tr><th>#</th><th>Product</th><th style="width:120px">Quantity</th><th style="width:120px">Rate (&#8377;)</th><th style="width:150px">Amount (&#8377;)</th><th></th></tr></thead>
+      <tbody>
+        {% for it in items %}
+        <tr><td class="tx-no"></td>
+          <td><input name="product[]" list="txProducts" value="{{ it.product }}"></td>
+          <td><input name="qty[]" type="number" step="0.001" min="0" value="{{ it.qty }}"></td>
+          <td><input name="rate[]" type="number" step="0.01" min="0" value="{{ it.rate }}"></td>
+          <td><input class="tx-amt" readonly></td>
+          <td><button type="button" class="tx-rm" title="Remove"><i class="bi bi-x-circle"></i></button></td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <datalist id="txProducts">{% for p in products %}<option value="{{ p.name }}" data-rate="{{ p.rate }}">{% endfor %}</datalist>
+    <div class="tx-total">
+      <button type="button" class="btn primary" id="txAdd">+ Add Item</button>
+      <div>Total Amount : <strong>&#8377; <span id="txTotal">0.00</span></strong></div>
+    </div>
+  </section>
+
+  <div class="tx-form-actions">
+    <button class="btn primary" type="submit"><i class="bi bi-save"></i> Save</button>
+    <a class="btn ghost" href="{{ url_for('textile.sales_list') }}"><i class="bi bi-x-lg"></i> Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var body = document.querySelector("#txItems tbody"), totalEl = document.getElementById("txTotal");
+  var rates = {}; document.querySelectorAll("#txProducts option").forEach(function (o) { rates[o.value] = o.dataset.rate; });
+  function rowHtml() {
+    return '<tr><td class="tx-no"></td><td><input name="product[]" list="txProducts"></td>' +
+      '<td><input name="qty[]" type="number" step="0.001" min="0" value="1"></td>' +
+      '<td><input name="rate[]" type="number" step="0.01" min="0" value="0"></td>' +
+      '<td><input class="tx-amt" readonly></td><td><button type="button" class="tx-rm" title="Remove"><i class="bi bi-x-circle"></i></button></td></tr>';
+  }
+  function recalc() {
+    var t = 0;
+    body.querySelectorAll("tr").forEach(function (tr, i) {
+      tr.querySelector(".tx-no").textContent = i + 1;
+      var q = parseFloat(tr.querySelector('[name="qty[]"]').value) || 0, r = parseFloat(tr.querySelector('[name="rate[]"]').value) || 0;
+      tr.querySelector(".tx-amt").value = (q * r).toFixed(2); t += q * r;
+    });
+    totalEl.textContent = t.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function add() { body.insertAdjacentHTML("beforeend", rowHtml()); recalc(); }
+  document.getElementById("txAdd").addEventListener("click", add);
+  body.addEventListener("input", function (e) {
+    if (e.target.name === "product[]" && rates[e.target.value]) {
+      var r = e.target.closest("tr").querySelector('[name="rate[]"]'); if (!parseFloat(r.value)) r.value = rates[e.target.value];
+    }
+    recalc();
+  });
+  body.addEventListener("click", function (e) {
+    var b = e.target.closest(".tx-rm"); if (b && body.children.length > 1) { b.closest("tr").remove(); recalc(); }
+  });
+  if (!body.children.length) add(); else recalc();
+})();
+</script>
+{% endblock %}

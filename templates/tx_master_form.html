@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi {{ cfg.icon }}"></i> {{ 'Edit' if rec else 'Add' }} {{ cfg.singular }}</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; <a href="{{ url_for('textile.master_list', kind=kind) }}">{{ cfg.title }}</a></div>
+  </div>
+  <a class="btn ghost" href="{{ url_for('textile.master_list', kind=kind) }}">Back</a>
+</div>
+<form method="post" class="tx-panel">
+  {% if error %}<div class="tx-alert">{{ error }}</div>{% endif %}
+  <div class="tx-form-grid">
+    {% if rec %}<label>Code<input type="text" value="{{ rec.code }}" readonly></label>{% endif %}
+    {% for col, label, typ, req, opts in cfg.fields %}
+    {% set v = values.get(col) %}
+    <label>{{ label }}{% if req %} *{% endif %}
+      {% if typ == 'select' %}
+        <select name="{{ col }}">{% for o in opts %}<option {% if v == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+      {% elif typ == 'number' %}<input type="number" step="0.001" min="0" name="{{ col }}" value="{{ v if v is not none else '' }}">
+      {% elif typ == 'date' %}<input type="date" name="{{ col }}" value="{{ v.isoformat() if v and v.isoformat is defined else (v or '') }}">
+      {% else %}<input type="text" name="{{ col }}" value="{{ v or '' }}" {% if req %}required{% endif %}>{% endif %}
+    </label>
+    {% endfor %}
+  </div>
+  <div class="tx-form-actions">
+    <button class="btn primary" type="submit"><i class="bi bi-save"></i> Save</button>
+    <a class="btn ghost" href="{{ url_for('textile.master_list', kind=kind) }}"><i class="bi bi-x-lg"></i> Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi bi-cart3"></i> {{ 'Purchase Report' if report else 'Purchase Orders' }}</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; <a href="{{ url_for('textile.purchase_new') }}">Purchase Management</a> &rsaquo; {{ 'Report' if report else 'Orders' }}</div>
+  </div>
+  <div class="tx-actions">
+    {% if report %}<button class="btn ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>{% endif %}
+    <a class="btn primary" href="{{ url_for('textile.purchase_new') }}">+ New Purchase</a>
+  </div>
+</div>
+<section class="tx-panel">
+  <form class="tx-toolbar tx-noprint" method="get">
+    {% if report %}<input type="hidden" name="report" value="1">{% endif %}
+    <label style="display:flex;align-items:center;gap:.5rem">From <input type="date" name="from" value="{{ d_from }}"></label>
+    <label style="display:flex;align-items:center;gap:.5rem">To <input type="date" name="to" value="{{ d_to }}"></label>
+    <button class="btn ghost" type="submit">Filter</button>
+    {% if d_from or d_to %}<a class="btn ghost" href="{{ url_for('textile.purchase_list', report=1 if report else None) }}">Clear</a>{% endif %}
+  </form>
+  <div class="tx-table-wrap"><table class="tx-table">
+    <thead><tr><th>Invoice No</th><th>Supplier</th><th>Date</th><th>Status</th><th class="num">Total (&#8377;)</th><th class="center tx-noprint">Action</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr><td><a href="{{ url_for('textile.purchase_view', purchase_id=r.id) }}"><strong>{{ r.po_no }}</strong></a></td>
+        <td>{{ r.supplier_name }}</td><td>{{ r.purchase_date|dmy }}</td>
+        <td><span class="tx-pill {{ r.status|slug }}">{{ r.status }}</span></td>
+        <td class="num">&#8377;{{ r.total_amount|inr(2) }}</td>
+        <td class="center tx-noprint"><a class="tx-icon-btn view" href="{{ url_for('textile.purchase_view', purchase_id=r.id) }}"><i class="bi bi-eye"></i></a></td></tr>
+      {% else %}<tr><td colspan="6" class="tx-empty">No purchases found.</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="4" class="num">Total</td><td class="num">&#8377;{{ total|inr(2) }}</td><td class="tx-noprint"></td></tr></tfoot>
+  </table></div>
+</section>
+{% if report and by_supplier %}
+<section class="tx-panel">
+  <h3><i class="bi bi-truck"></i> By Supplier</h3>
+  <div class="tx-table-wrap"><table class="tx-table">
+    <thead><tr><th>Supplier</th><th class="num">Purchases</th><th class="num">Total (&#8377;)</th></tr></thead>
+    <tbody>{% for s in by_supplier %}<tr><td>{{ s.supplier_name }}</td><td class="num">{{ s.n }}</td><td class="num">&#8377;{{ s.s|inr(2) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

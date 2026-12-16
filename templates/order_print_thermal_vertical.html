@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tailor Copy - Thermal</title>
+
+<!--
+  =====================================================================
+  CHANGES MADE (search for "CHANGE" in this file)
+  ---------------------------------------------------------------------
+  CHANGE 1  @page forces a narrow PORTRAIT roll (72mm, auto height).
+            Use 80mm if your roll is 80 mm.
+  CHANGE 2  Header is one item per line (Order ID / Date / Delivery).
+  CHANGE 3  Measurements are a vertical list, one per line (name ... value)
+            instead of one wide row.
+  CHANGE 4  Empty "Drawing / Design" box for the tailor, after the Notes.
+            Change .draw-box height to make it bigger or smaller.
+
+  HOW TO USE
+  Copy the CSS and the body markup into your existing template for
+  /orders/<id>/print/thermal. Rename the Jinja variables below
+  (order, items, it.measurements, m.name, m.value, it.notes) to the names
+  your backend really passes.
+
+  PRINT DIALOG: Layout = Portrait, Margins = None, Scale = 100%,
+  untick "Headers and footers", paper = 72mm / 80mm roll.
+  =====================================================================
+-->
+
+<style>
+  /* CHANGE 1: narrow portrait roll */
+  @page { size: 72mm auto; margin: 0; }
+  html, body { width: 72mm; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nirmala UI', 'Latha', 'Vijaya', Arial, sans-serif;
+    font-size: 10pt;
+    color: #000;
+  }
+
+  .slip { width: 100%; padding: 2mm 0; page-break-after: always; }
+  .slip:last-child { page-break-after: auto; }
+
+  /* CHANGE 2: header, one item per line */
+  .head { margin: 0 4px 1mm 4px; font-size: 11pt; line-height: 1.5; }
+  .head div { display: block; width: 100%; text-align: left; white-space: normal; }
+
+  .rule { border-top: 1px dashed #000; margin: 1mm 4px; }
+
+  .item-row { margin: 0 4px; font-size: 12pt; display: flex; justify-content: space-between; }
+  .section-title { margin: 1.5mm 4px 0.5mm 4px; font-size: 12pt; font-weight: 700; }
+
+  /* CHANGE 3: vertical measurement list */
+  .mlist { width: calc(100% - 8px); margin: 0 4px; border-collapse: collapse; }
+  .mlist td { font-size: 11pt; font-weight: 700; padding: 1px 0; border-bottom: 1px dotted #999; vertical-align: top; }
+  .mlist td.n { text-align: left; padding-right: 3mm; }
+  .mlist td.v { text-align: right; white-space: nowrap; }
+
+  .notes { margin: 2mm 4px 0 4px; font-size: 11pt; }
+  .notes b { font-size: 12pt; }
+
+  /* CHANGE 4: drawing space for the tailor */
+  .draw-box {
+    width: calc(100% - 8px);
+    margin: 3mm 4px 2mm 4px;
+    height: 60mm;                 /* 40mm = smaller, 90mm = bigger */
+    border: 1px dashed #000;
+    box-sizing: border-box;
+    page-break-inside: avoid;
+  }
+  .draw-title { font-size: 9pt; font-weight: 700; padding: 1px 3px; border-bottom: 1px dotted #999; }
+</style>
+</head>
+
+<body>
+
+{# One slip per item. Rename variables to match your backend. #}
+{% for it in items %}
+<div class="slip">
+
+  <!-- CHANGE 2: header, vertical -->
+  <div class="head">
+    <div><b>ORDER ID:</b>&nbsp;{{ order.display_id }}/{{ loop.index }}</div>
+    <div><b>ORDER DATE:</b>&nbsp;{{ order.order_date }}</div>
+    <div><b>DELIVERY DATE:</b>&nbsp;{{ order.delivery_date or '-' }}</div>
+  </div>
+
+  <div class="rule"></div>
+
+  <div class="item-row">
+    <span><b>Items</b>&nbsp;:&nbsp;{{ it.name }}</span>
+    <span><b>Qty:</b>&nbsp;{{ it.qty }}</span>
+  </div>
+
+  <p class="section-title">Measurements</p>
+
+  <!-- CHANGE 3: one measurement per line -->
+  <table class="mlist">
+    {% for m in it.measurements %}
+    <tr>
+      <td class="n">{{ m.name }}</td>
+      <td class="v">{{ m.value }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <div class="rule"></div>
+
+  <div class="notes">
+    <b>Notes&nbsp;:</b>&nbsp;{{ it.notes or '-' }}
+  </div>
+
+  <!-- CHANGE 4: tailor drawing space -->
+  <div class="draw-box">
+    <div class="draw-title">Drawing / Design</div>
+  </div>
+
+</div>
+{% endfor %}
+
+</body>
+</html>

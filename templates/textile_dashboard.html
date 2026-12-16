@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="tx-banner">
+  <h2>Welcome to <b>Logic Textile Management</b></h2>
+  <p>Smart Textile Business, Better Tomorrow</p>
+  <i class="bi bi-layers-fill tx-rolls" aria-hidden="true"></i>
+</section>
+
+<section class="tx-kpis">
+  {% for k in kpis %}
+  <div class="tx-kpi">
+    <i class="bi {{ k.icon }}" aria-hidden="true"></i>
+    <div>
+      <div class="lbl">{{ k.label }}</div>
+      <div class="val">&#8377; {{ k.value|inr }}</div>
+      {% if k.change is none %}<div class="chg flat">&mdash; vs last month</div>
+      {% elif k.change >= 0 %}<div class="chg up">&uarr; {{ k.change }}% vs last month</div>
+      {% else %}<div class="chg down">&darr; {{ k.change|abs }}% vs last month</div>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="tx-dash-grid">
+  <div class="tx-panel">
+    <h3><i class="bi bi-bar-chart-line"></i> Purchase Overview</h3>
+    <div class="tx-chart-box"><canvas id="txPurchaseChart"></canvas></div>
+  </div>
+  <div class="tx-panel">
+    <h3><i class="bi bi-box-seam"></i> Stock by Category</h3>
+    {% if stock %}
+    <div class="tx-donut-wrap">
+      <div class="tx-donut"><canvas id="txStockChart"></canvas>
+        <div class="mid"><b>{{ in_stock_pct }}%</b><span>In Stock</span></div></div>
+      <ul class="tx-legend">
+        {% set colors = ['#8f1f29', '#2a211e', '#c9606b', '#d9b3b6', '#7a6a62', '#b8893f'] %}
+        {% for s in stock %}<li><i style="background: {{ colors[loop.index0 % colors|length] }}"></i>{{ s.name }}<em>{{ s.pct }}%</em></li>{% endfor %}
+      </ul>
+    </div>
+    {% else %}<p class="muted">No stock yet. Receive a purchase or add fabrics to see this chart.</p>{% endif %}
+  </div>
+</section>
+
+<section class="tx-dash-grid bottom">
+  <div class="tx-panel">
+    <h3><i class="bi bi-receipt"></i> Recent Orders
+      <a class="btn primary" style="margin-left:auto;min-height:34px;padding:.3rem .8rem" href="{{ url_for('textile.sales_list') }}">View All &rarr;</a></h3>
+    <div class="tx-table-wrap">
+      <table class="tx-table">
+        <thead><tr><th>Order ID</th><th>Customer Name</th><th>Date</th><th class="num">Amount</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for o in recent %}
+          <tr>
+            <td><a href="{{ url_for('textile.sales_view', order_id=o.id) }}"><strong>{{ o.order_no }}</strong></a></td>
+            <td>{{ o.customer_name }}</td><td>{{ o.order_date|dmy }}</td>
+            <td class="num">&#8377;{{ o.total_amount|inr }}</td>
+            <td><span class="tx-pill {{ o.status|slug }}">{{ o.status }}</span></td>
+          </tr>
+          {% else %}<tr><td colspan="5" class="tx-empty">No sales orders yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="tx-panel">
+    <h3><i class="bi bi-lightning-charge"></i> Quick Actions</h3>
+    <div class="tx-quick">
+      <a href="{{ url_for('textile.sales_new') }}"><i class="bi bi-cart-plus"></i>Add Order</a>
+      <a href="{{ url_for('textile.master_new', kind='fabrics') }}"><i class="bi bi-box"></i>Add Product</a>
+      <a href="{{ url_for('textile.purchase_new') }}"><i class="bi bi-bag-plus"></i>Add Purchase</a>
+      <a href="{{ url_for('reports') }}"><i class="bi bi-bar-chart"></i>Generate Report</a>
+      <a href="{{ url_for('tailors') }}"><i class="bi bi-people"></i>Manage Users</a>
+      <a href="{{ url_for('settings') }}"><i class="bi bi-gear"></i>Settings</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    if (typeof Chart === "undefined") return;
+    var inr = function (v) { return "\u20B9" + Number(v).toLocaleString("en-IN"); };
+    var c1 = document.getElementById("txPurchaseChart");
+    if (c1) new Chart(c1, {
+      type: "bar",
+      data: { labels: {{ labels|tojson }}, datasets: [
+        { label: "This Month", data: {{ this_m|tojson }}, backgroundColor: "#8f1f29", borderRadius: 6 },
+        { label: "Last Month", data: {{ last_m|tojson }}, backgroundColor: "#d9a5a9", borderRadius: 6 } ] },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: "top", align: "end" }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + inr(c.parsed.y); } } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return v >= 100000 ? (v / 100000) + "L" : v >= 1000 ? (v / 1000) + "K" : v; } } } } }
+    });
+    var c2 = document.getElementById("txStockChart");
+    if (c2) new Chart(c2, {
+      type: "doughnut",
+      data: { labels: {{ stock|map(attribute='name')|list|tojson }}, datasets: [{ data: {{ stock|map(attribute='qty')|list|tojson }},
+        backgroundColor: ["#8f1f29", "#2a211e", "#c9606b", "#d9b3b6", "#7a6a62", "#b8893f"], borderWidth: 2 }] },
+      options: { cutout: "68%", plugins: { legend: { display: false } } }
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,2350 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="order-number order-number-prominent">Customer ID: <strong id="top-customer-id-display">{{ (prefill_customer_id|customer_public_id) if
+        prefill_customer_id else display_customer_id }}</strong></div>
+  </div>
+  <div class="order-type-tabs">
+    <a class="btn ghost btn-compact active" href="{{ url_for('order_new', customer_id=prefill_customer_id) }}">
+      Tailoring Order
+    </a>
+
+    <a class="btn ghost btn-compact" href="{{ url_for('order_new_alteration', customer_id=prefill_customer_id) }}">
+      Alteration Order
+    </a>
+
+    <a class="btn ghost btn-compact" href="{{ url_for('order_new_material', customer_id=prefill_customer_id) }}">
+      Material Purchase
+    </a>
+  </div>
+</div>
+
+<form class="stack" method="post" enctype="multipart/form-data">
+  <div class="order-layout">
+    <div class="order-main">
+
+
+      <section class="card customer-card">
+        <input type="hidden" name="customer_id" id="customer-id-hidden" value="{{ prefill_customer_id or '' }}">
+        <div class="customer-two-col">
+                    <div class="customer-left-column">
+            <label>
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span>Customer ID</span>
+                <span id="customer-id-status" style="display:none; font-size: 0.75rem; font-weight: 600; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 9999px;">Existing Customer ID</span>
+              </div>
+              <input
+                type="text"
+                id="customer-id-display"
+                name="entered_customer_id"
+                data-next-id="{{ display_customer_id }}"
+                value="{{ (prefill_customer_id|customer_public_id) if prefill_customer_id else display_customer_id }}"
+                placeholder="Enter Customer ID"
+                autocomplete="off"
+              />
+            </label>
+            <label>
+              Customer Name
+              <input
+                type="text"
+                name="name"
+                value="{{ prefill_name or '' }}"
+                required
+              />
+            </label>
+            <label>
+              Phone Number
+              <input
+                type="text"
+                name="phone"
+                value="{{ prefill_phone or '' }}"
+                inputmode="tel"
+                maxlength="16"
+                pattern="^\+?[0-9]{1,15}$"
+                oninput="this.value=this.value.replace(/[^0-9+]/g,'').replace(/(?!^)\+/g,'');const d=this.value.replace(/\D/g,'').slice(0,15);this.value=(this.value.startsWith('+')?'+':'')+d;"
+                required
+              />
+            </label>
+          </div>
+          <div class="customer-right-column">
+            <div class="customer-photo-tools">
+              <div class="customer-photo-actions">
+                <button type="button" class="btn ghost btn-compact" id="take-customer-photo-btn">Take Photo</button>
+                <button type="button" class="btn ghost btn-compact" id="upload-customer-photo-btn">Upload Photo</button>
+              </div>
+              <input type="file" id="customer-photo-input" name="customer_images" accept="image/*" multiple hidden />
+              <div id="customer-photo-camera-wrap" class="customer-camera-wrap hidden">
+                <video id="customer-photo-video" class="customer-camera-video" autoplay playsinline muted></video>
+                <div class="customer-camera-controls">
+                  <button type="button" class="btn primary btn-compact" id="capture-customer-photo-btn">Capture</button>
+                  <button type="button" class="btn ghost btn-compact" id="close-customer-camera-btn">Close</button>
+                </div>
+              </div>
+              <canvas id="customer-photo-canvas" hidden></canvas>
+              <div id="customer-photo-preview" class="preview-grid image-previews"></div>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" name="worker_delivery_date" id="worker-delivery-date-hidden"
+          value="{{ worker_default or '' }}" />
+        <input type="hidden" name="due_date" id="due-date-hidden" value="{{ delivery_default or '' }}" />
+        <input type="hidden" name="order_date" id="order-date-hidden" value="{{ today_date }}" />
+        <input type="hidden" id="order-no-prefix-hidden" value="{{ next_order_code }}" />
+        {% set _om_manual = (request.method == 'POST' and request.form.get('order_no_manual') == '1') %}
+        {% set _om_list = request.form.getlist('measure_order_no') if request.method == 'POST' else [] %}
+        {% set _om_value = (_om_list[0] if (_om_manual and _om_list) else next_order_code) %}
+        <input type="hidden" name="order_no_manual" id="order-no-manual-hidden" value="{{ '1' if _om_manual else '0' }}" />
+      </section>
+
+      <section class="card measurement-card">
+        <div class="card-header">
+          <h3>Measurement</h3>
+          {% if categories %}
+          <button type="button" class="btn ghost btn-compact add-measure hover-blue-outline"
+            data-target="measurement-list">+ Add category</button>
+          {% endif %}
+        </div>
+        {% if categories %}
+        <div class="measurement-list" id="measurement-list">
+          <div class="measurement-block">
+            <div class="measure-order-head">
+              <div class="measure-order-dates">
+                <label>
+                  Order No
+                  <input type="text" name="measure_order_no" class="measure-order-no-input" value="{{ _om_value }}"
+                    autocomplete="off" title="Auto generated. Edit it to set the order number manually." />
+                </label>
+                <label>
+                  Order Date
+                  <input type="datetime-local" class="measure-order-date-input"
+                    value="{{ today_date|replace(' ', 'T') }}" />
+                </label>
+                <label>
+                  Completed Date
+                  <input type="date" name="measure_completed_date" class="measure-worker-date-input"
+                    value="{{ worker_default or '' }}" />
+                </label>
+                <label>
+                  Delivery Date
+                  <input type="date" name="measure_delivery_date" class="measure-due-date-input"
+                    value="{{ delivery_default or '' }}" />
+                </label>
+              </div>
+            </div>
+            <div class="measurement-top">
+              <label>
+                Category
+                <select name="measure_category_id" class="category-select">
+                  <option value="">Select category</option>
+                  {% for category in categories %}
+                  <option value="{{ category.id }}">{{ category.name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                Sub category
+                <select name="measure_subcategory_id" class="subcategory-select">
+                  <option value="">Select sub category</option>
+                  {% for sub in subcategories %}
+                  <option value="{{ sub.id }}" data-category-id="{{ sub.category_id }}">{{ sub.name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                Assign Tailor
+                <select name="measure_assigned_tailor">
+                  <option value="">Select tailor</option>
+                  {% for tailor in tailors %}
+                  <option value="{{ tailor.name }}">{{ tailor.name }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                Quantity
+                <div class="qty-control compact">
+                  <button type="button" class="qty-btn" data-step="-1">-</button>
+                  <input type="number" name="measure_qty" value="1" min="1" />
+                  <button type="button" class="qty-btn" data-step="1">+</button>
+                </div>
+              </label>
+              <input type="hidden" name="measure_amount" class="measure-amount-input" value="" />
+              <button type="button" class="btn ghost btn-compact add-image-btn">Add Image</button>
+              <button type="button" class="icon-btn measure-delete" aria-label="Remove category">🗑</button>
+            </div>
+            <div class="measurement-body">
+              <div class="measurement-left">
+                <div class="measurement-title-row">
+                  <h4>Measurement</h4>
+                </div>
+                <div class="measurement-fields"></div>
+                <p class="muted measurement-empty">Select a sub category to load fields.</p>
+                {% if requirement_icons %}
+                <div class="req-inline">
+                  <div class="req-inline-title">Requirements</div>
+                  <input type="hidden" name="measure_requirements" class="measure-requirements-input" value="" />
+                  <div class="req-grid">
+                    {% for req in requirement_icons %}
+                    <div class="req-toggle" data-category-id="{{ req.category_id or '' }}">
+                      <input id="req-{{ req.id }}-block" type="checkbox" value="{{ req.name }}" />
+                      <label for="req-{{ req.id }}-block">
+                        <span class="req-icon">
+                          <img src="{{ url_for('static', filename='req_icons/' ~ req.filename) }}"
+                            alt="{{ req.name }}" />
+                        </span>
+                        <span>{{ req.name }}</span>
+                      </label>
+                    </div>
+                    {% endfor %}
+                  </div>
+                </div>
+                {% endif %}
+                <label>
+                  Notes
+                  <textarea name="measure_notes" rows="2" placeholder="Enter notes here"></textarea>
+                </label>
+                <input type="file" name="order_images" accept="image/*" multiple hidden class="order-images-input" />
+              </div>
+              <div class="measurement-right">
+                <div class="preview-grid image-previews"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <p class="muted">No categories yet. Add them in Categories.</p>
+        {% endif %}
+      </section>
+
+      <!-- Order items removed -->
+
+      <section class="card material-source-card">
+        <div class="card-header">
+          <h3>Material Source</h3>
+          <div class="radio-group">
+            <label>
+              <input type="radio" name="material_source" value="customer" checked>
+              Customer Material
+            </label>
+            <label>
+              <input type="radio" name="material_source" value="inventory">
+              Shop Material
+            </label>
+          </div>
+        </div>
+        <div class="material-section hidden" id="tailoring-material-section">
+          <div class="card-header">
+            <h4 class="section-title">Shop Materials</h4>
+            <button class="btn ghost btn-compact hover-blue-outline" type="button" id="add-material-row">+ Add
+              item</button>
+          </div>
+          <div class="material-table material-sales" id="material-table">
+            <div class="material-row material-head">
+              <div>Item Code</div>
+              <div>Material Name</div>
+              <div>Available Stock</div>
+              <div>Quantity</div>
+              <div>Unit Price</div>
+              <div>Total Amount</div>
+              <div></div>
+            </div>
+            <div class="material-row" data-base-stock="0">
+              <div>
+                <input type="text" name="material_code" class="material-code-input" list="inventory-code-list"
+                  placeholder="Code" />
+                <input type="hidden" name="material_item_id" class="material-item-id" />
+              </div>
+              <div><input type="text" class="material-name" readonly /></div>
+              <div><input type="number" class="material-stock" readonly value="0" /></div>
+              <div><input type="number" step="0.01" name="material_qty" value="0" min="0" /></div>
+              <div><input type="number" step="0.01" name="material_unit_price" value="0" min="0" /></div>
+              <div><input type="number" step="0.01" name="material_price" class="material-line-total" readonly
+                  value="0" /></div>
+              <div><button type="button" class="btn ghost material-remove">x</button></div>
+            </div>
+            <div class="material-row material-footer">
+              <div class="material-footer-label">Total</div>
+              <div class="material-footer-value" id="material-total-display">₹ 0</div>
+            </div>
+          </div>
+          <datalist id="inventory-code-list">
+            {% for item in inventory %}
+            {% if item.inventory_code %}
+            <option value="{{ item.inventory_code }}" data-id="{{ item.id }}" data-name="{{ item.name }}"
+              data-qty="{{ item.qty or 0 }}" data-price="{{ item.selling_price or 0 }}"></option>
+            {% endif %}
+            {% endfor %}
+          </datalist>
+        </div>
+      </section>
+
+      <section class="card cost-card payment-simple payment-with-method">
+        <div class="cost-top" style="display:none;">
+          <div class="cost-box">
+            <label>Tailoring Total</label>
+            <div class="cost-input">
+              <span>₹</span>
+              <input type="number" step="0.01" name="wage_cost" placeholder="00" data-cost="wage" readonly />
+            </div>
+          </div>
+          <div class="cost-summary" style="display:none;">
+            <span>Subtotal</span>
+            <strong id="subtotal-value">₹ 0</strong>
+          </div>
+        </div>
+
+        <div class="category-summary-card">
+          <div class="category-summary-head">Category Details</div>
+          <div class="category-summary-table">
+            <div class="category-summary-row category-summary-header">
+              <div>Category</div>
+              <div>Subcategory</div>
+              <div>Qty</div>
+              <div>Amount</div>
+              <div>Total</div>
+            </div>
+            <div id="category-summary-body" class="category-summary-body">
+              <div class="category-summary-empty">Add category amount to show item details here.</div>
+            </div>
+            <div class="category-summary-row category-summary-footer">
+              <div class="category-summary-subtotal-label">Total</div>
+              <div id="category-total-value" class="category-summary-subtotal-value">₹ 0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cost-rows">
+          <div class="cost-row">
+            <div class="cost-label">Discount</div>
+            <div class="cost-input compact discount-toggle discount-box">
+              <input type="hidden" name="discount_type" value="percent" />
+              <input type="number" step="0.01" name="discount" placeholder="00" data-cost="discount" />
+              <div class="discount-switch">
+                <button type="button" class="disc-btn active" data-mode="percent">%</button>
+                <button type="button" class="disc-btn" data-mode="amount">₹</button>
+              </div>
+            </div>
+            <div class="cost-value" id="discount-value">₹ 0</div>
+          </div>
+          <div class="cost-row">
+            <div class="cost-label">Subtotal</div>
+            <label class="gst-included-toggle" for="gst-included-input">
+              <input type="checkbox" name="gst_included" id="gst-included-input" value="1" />
+              <span>Including GST</span>
+            </label>
+            <div class="cost-value" id="subtotal-display">₹ 0</div>
+          </div>
+          <div class="cost-row" data-gst-row="main">
+            <div class="cost-label" id="gst-label">GST (0.00%)</div>
+            <div></div>
+            <div class="cost-value" id="gst-value">₹ 0</div>
+          </div>
+          <div class="cost-row" data-gst-row="cgst">
+            <div class="cost-label" id="cgst-label">CGST</div>
+            <div></div>
+            <div class="cost-value" id="cgst-value">₹ 0</div>
+          </div>
+          <div class="cost-row" data-gst-row="sgst">
+            <div class="cost-label" id="sgst-label">SGST</div>
+            <div></div>
+            <div class="cost-value" id="sgst-value">₹ 0</div>
+          </div>
+          <div class="cost-row total">
+            <div class="cost-label">Total</div>
+            <div></div>
+            <div class="cost-value" id="total-value">₹ 0</div>
+          </div>
+          <div class="cost-row amount-row">
+            <div class="cost-label">Amount</div>
+            <div class="cost-input wide">
+              <span>₹</span>
+              <input type="number" step="0.01" min="0" id="order-amount-input" placeholder="00" />
+            </div>
+            <div class="cost-value" id="amount-value">₹ 0</div>
+          </div>
+          <div class="cost-row">
+            <div class="cost-label">Advance</div>
+            <div class="advance-payment-group">
+              <div class="cost-input wide">
+                <span>₹</span>
+                <input type="number" step="0.01" name="advance_amount" placeholder="00" data-cost="advance" />
+              </div>
+              <div class="cost-input payment-method-top-input">
+                <select name="payment_method" aria-label="Payment method">
+                  <option value="Not Paid" selected>Not Paid</option>
+                  <option value="Cash">Cash</option>
+                  <option value="GPay">GPay</option>
+                  <option value="Card">Card</option>
+                </select>
+              </div>
+            </div>
+            <div class="cost-value" id="advance-value">₹ 0</div>
+          </div>
+          <div class="cost-row total">
+            <div class="cost-label">Balance Amount</div>
+            <div></div>
+            <div class="cost-value" id="due-value">₹ 0</div>
+          </div>
+        </div>
+        <input type="hidden" name="total_amount" id="total-amount-input" value="0" />
+        <input type="hidden" name="gst_type" id="gst-type-input" value="percent" />
+        <input type="hidden" id="gst-input" value="{{ app_setting('default_gst_percent', '0') }}" />
+        <input type="hidden" name="taxable_amount" id="taxable-amount-input" value="0" />
+        <input type="hidden" name="gst_percent" id="gst-percent-input" value="0" />
+        <input type="hidden" name="gst_amount" id="gst-amount-input" value="0" />
+        <input type="hidden" name="cgst_percent" id="cgst-percent-input" value="0" />
+        <input type="hidden" name="cgst_amount" id="cgst-amount-input" value="0" />
+        <input type="hidden" name="sgst_percent" id="sgst-percent-input" value="0" />
+        <input type="hidden" name="sgst_amount" id="sgst-amount-input" value="0" />
+        <input type="hidden" id="gst-enabled-input"
+          value="{{ '1' if app_setting('gst_enable_tailoring', '1') == '1' else '0' }}" />
+        <input type="hidden" name="status" value="In-Progress" />
+      </section>
+
+      <div class="actions">
+        <button type="submit" class="btn primary">Save order</button>
+        <a class="btn ghost" href="{{ url_for('orders') }}">Cancel</a>
+      </div>
+    </div>
+
+    <aside class="order-side"></aside>
+  </div>
+</form>
+
+<template id="measure-template">
+  <div class="measurement-block">
+    <div class="measure-order-head">
+      <div class="measure-order-dates">
+        <label>
+          Order No
+          <input type="text" name="measure_order_no" class="measure-order-no-input" value="{{ next_order_code }}" readonly />
+        </label>
+        <label>
+          Order Date
+          <input type="datetime-local" class="measure-order-date-input" value="{{ today_date|replace(' ', 'T') }}" />
+        </label>
+        <label>
+          Completed Date
+          <input type="date" name="measure_completed_date" class="measure-worker-date-input"
+            value="{{ worker_default or '' }}" />
+        </label>
+        <label>
+          Delivery Date
+          <input type="date" name="measure_delivery_date" class="measure-due-date-input"
+            value="{{ delivery_default or '' }}" />
+        </label>
+      </div>
+    </div>
+    <div class="measurement-top">
+      <label>
+        Category
+        <select name="measure_category_id" class="category-select">
+          <option value="">Select category</option>
+          {% for category in categories %}
+          <option value="{{ category.id }}">{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Sub category
+        <select name="measure_subcategory_id" class="subcategory-select">
+          <option value="">Select sub category</option>
+          {% for sub in subcategories %}
+          <option value="{{ sub.id }}" data-category-id="{{ sub.category_id }}">{{ sub.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Assign Tailor
+        <select name="measure_assigned_tailor">
+          <option value="">Select tailor</option>
+          {% for tailor in tailors %}
+          <option value="{{ tailor.name }}">{{ tailor.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Quantity
+        <div class="qty-control compact">
+          <button type="button" class="qty-btn" data-step="-1">-</button>
+          <input type="number" name="measure_qty" value="1" min="1" />
+          <button type="button" class="qty-btn" data-step="1">+</button>
+        </div>
+      </label>
+      <input type="hidden" name="measure_amount" class="measure-amount-input" value="" />
+      <button type="button" class="btn ghost btn-compact add-image-btn">Add Image</button>
+      <button type="button" class="icon-btn measure-delete" aria-label="Remove category">🗑</button>
+    </div>
+    <div class="measurement-body">
+      <div class="measurement-left">
+        <div class="measurement-title-row">
+          <h4>Measurement</h4>
+        </div>
+        <div class="measurement-fields"></div>
+        <p class="muted measurement-empty">Select a sub category to load fields.</p>
+        {% if requirement_icons %}
+        <div class="req-inline">
+          <div class="req-inline-title">Requirements</div>
+          <input type="hidden" name="measure_requirements" class="measure-requirements-input" value="" />
+          <div class="req-grid">
+            {% for req in requirement_icons %}
+            <div class="req-toggle" data-category-id="{{ req.category_id or '' }}">
+              <input id="req-{{ req.id }}-template" type="checkbox" value="{{ req.name }}" />
+              <label for="req-{{ req.id }}-template">
+                <span class="req-icon">
+                  <img src="{{ url_for('static', filename='req_icons/' ~ req.filename) }}" alt="{{ req.name }}" />
+                </span>
+                <span>{{ req.name }}</span>
+              </label>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        <label>
+          Notes
+          <textarea name="measure_notes" rows="2" placeholder="Enter notes here"></textarea>
+        </label>
+        <input type="file" name="order_images" accept="image/*" multiple hidden class="order-images-input" />
+      </div>
+      <div class="measurement-right">
+        <div class="preview-grid image-previews"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+  .customer-photo-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+  }
+
+  .customer-two-col {
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(220px, 260px);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .customer-left-column {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+
+  .customer-left-column>label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .customer-left-column>label input {
+    width: 100%;
+  }
+
+  .customer-right-column {
+    display: flex;
+    justify-self: end;
+    align-self: start;
+    width: min(100%, 260px);
+  }
+
+  .customer-photo-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 30px;
+  }
+
+  .customer-photo-actions .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .measurement-top select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    padding-right: 2.2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231f2233' d='M4.47 6.97a.75.75 0 0 1 1.06 0L8 9.44l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.72rem center;
+    background-size: 0.95rem;
+  }
+
+  .measurement-top select::-ms-expand {
+    display: none;
+  }
+
+  .customer-camera-wrap {
+    border: 1px solid #d7dce3;
+    border-radius: 8px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    background: #f8fafc;
+  }
+
+  .customer-camera-video {
+    width: 100%;
+    max-height: 240px;
+    border-radius: 6px;
+    object-fit: cover;
+    background: #000;
+  }
+
+  .customer-camera-controls {
+    display: flex;
+    gap: 8px;
+  }
+
+  #customer-photo-preview {
+    width: 100%;
+    min-height: 0;
+    max-height: 220px;
+    overflow: auto;
+  }
+
+  #customer-photo-preview:empty {
+    display: none;
+  }
+
+  #customer-photo-preview .image-box {
+    width: 100%;
+  }
+
+  #customer-photo-preview .image-frame {
+    aspect-ratio: 4 / 3;
+  }
+
+  #customer-photo-preview .image-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .measure-amount-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: auto;
+  }
+
+  .measure-amount-box span {
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6f5a49;
+  }
+
+  .measure-amount-box input {
+    width: 100%;
+  }
+
+  .category-summary-card {
+    margin-top: 16px;
+    border: 1px solid #ead8cc;
+    border-radius: 18px;
+    padding: 18px 20px;
+    background: #fffdfa;
+  }
+
+  .category-summary-head {
+    margin-bottom: 12px;
+    color: #5d4a3b;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .category-summary-table {
+    display: grid;
+  }
+
+  .category-summary-row {
+    display: grid;
+    grid-template-columns: minmax(150px, 1.2fr) minmax(150px, 1.2fr) 90px 110px 110px;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .category-summary-header {
+    padding-bottom: 12px;
+    border-bottom: 1px solid #ead8cc;
+    color: #6f5a49;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .category-summary-body {
+    display: grid;
+  }
+
+  .category-summary-item {
+    padding: 14px 0;
+    border-bottom: 1px solid #f1e5dc;
+    color: #42352b;
+  }
+
+  .category-summary-empty {
+    padding: 16px 0;
+    border-bottom: 1px solid #f1e5dc;
+    color: #8a7869;
+  }
+
+  .category-summary-item .money-cell {
+    font-weight: 600;
+  }
+
+  .category-summary-footer {
+    padding-top: 14px;
+  }
+
+  .category-summary-subtotal-label {
+    grid-column: 4 / 5;
+    justify-self: start;
+    color: #6b5648;
+    font-size: 1rem;
+  }
+
+  .category-summary-subtotal-value {
+    grid-column: 5 / 6;
+    min-width: 120px;
+    justify-self: start;
+    color: #1f2233;
+    font-size: 1.45rem;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .material-row.material-footer {
+    background: transparent;
+    border-top: 1px solid var(--line);
+  }
+
+  .material-table.material-sales .material-row.material-footer {
+    grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.5fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr);
+  }
+
+  .material-footer-label {
+    grid-column: 5 / 6;
+    justify-self: start;
+    color: #6b5648;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .material-footer-value {
+    grid-column: 6 / 7;
+    justify-self: start;
+    min-width: 120px;
+    color: #1f2233;
+    font-size: 1.45rem;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  @media (max-width: 980px) {
+    .customer-two-col {
+      grid-template-columns: 1fr;
+    }
+
+    .customer-left-column {
+      grid-template-columns: 1fr;
+    }
+
+    .customer-right-column {
+      justify-self: stretch;
+      align-self: stretch;
+      width: 100%;
+    }
+
+    .customer-photo-actions {
+      margin-top: 0;
+    }
+
+    #customer-photo-preview {
+      min-height: 0;
+      max-height: 220px;
+    }
+
+    .category-summary-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 70px 90px 90px;
+      gap: 8px;
+      font-size: 0.92rem;
+    }
+
+    .category-summary-subtotal-value {
+      min-width: 0;
+      font-size: 1.2rem;
+    }
+
+    .material-footer-value {
+      min-width: 0;
+      font-size: 1.2rem;
+    }
+  }
+</style>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    window.measurementFieldMap = {{ measurement_field_map | tojson }};
+  const prefillMeasurements = {{ prefill_measurements | default ([], true) | tojson }};
+  window.wireImagePickers = function (scope) {
+    const blocks = scope.querySelectorAll(".measurement-block");
+    blocks.forEach((block) => {
+      const input = block.querySelector(".order-images-input");
+      const button = block.querySelector(".add-image-btn");
+      const preview = block.querySelector(".image-previews");
+      const categorySelect = block.querySelector(".category-select");
+      const subcategorySelect = block.querySelector(".subcategory-select");
+      if (!input || !button || !preview || input.dataset.wired === "1") {
+        return;
+      }
+      input.dataset.wired = "1";
+      let storedFiles = [];
+
+      button.addEventListener("click", () => {
+        input.click();
+      });
+
+      input.addEventListener("change", function () {
+        storedFiles = storedFiles.concat(Array.from(input.files));
+        rebuildInputFiles();
+        renderPreviews();
+      });
+
+      function rebuildInputFiles() {
+        const dt = new DataTransfer();
+        storedFiles.forEach((file) => dt.items.add(file));
+        input.files = dt.files;
+      }
+
+      function getItemType() {
+        const subOption = subcategorySelect?.selectedOptions?.[0];
+        const catOption = categorySelect?.selectedOptions?.[0];
+        const subText = subOption && subOption.value ? subOption.textContent.trim() : "";
+        const catText = catOption && catOption.value ? catOption.textContent.trim() : "";
+        if (catText && subText) {
+          return `${catText} - ${subText}`;
+        }
+        return catText || subText || "Uncategorized";
+      }
+
+      function getCategoryName() {
+        const catOption = categorySelect?.selectedOptions?.[0];
+        const catText = catOption && catOption.value ? catOption.textContent.trim() : "";
+        return catText || "Item";
+      }
+
+      function updateItemTypeInputs() {
+        const type = getItemType();
+        preview.querySelectorAll('input[name="image_item_types"]').forEach((field) => {
+          field.value = type;
+        });
+        const catName = getCategoryName();
+        preview.querySelectorAll('input[name="image_labels"]').forEach((field) => {
+          if (!field.value) field.value = catName;
+        });
+      }
+
+      function renderPreviews() {
+        preview.innerHTML = "";
+
+        storedFiles.forEach((file, index) => {
+          const reader = new FileReader();
+
+          reader.onload = function (e) {
+            const wrapper = document.createElement("div");
+            wrapper.className = "image-box";
+
+            wrapper.innerHTML = `
+              <div class="image-frame">
+                <img src="${e.target.result}" class="preview-click" />
+                <button type="button" class="delete-btn">x</button>
+              </div>
+              <input
+                type="text"
+                name="image_labels"
+                placeholder="Image name"
+                class="image-label"
+                value="${getCategoryName()}"
+              />
+              <input type="hidden" name="image_item_types" value="${getItemType()}" />
+            `;
+
+            const deleteBtn = wrapper.querySelector(".delete-btn");
+            deleteBtn.addEventListener("click", function () {
+              storedFiles.splice(index, 1);
+              rebuildInputFiles();
+              renderPreviews();
+            });
+
+            preview.appendChild(wrapper);
+          };
+
+          reader.readAsDataURL(file);
+        });
+      }
+
+      if (categorySelect) {
+        categorySelect.addEventListener("change", updateItemTypeInputs);
+      }
+      if (subcategorySelect) {
+        subcategorySelect.addEventListener("change", updateItemTypeInputs);
+      }
+    });
+  };
+
+  window.wireImagePickers(document);
+
+  (function applyMeasurementPrefill(rows) {
+    if (!Array.isArray(rows) || !rows.length) return;
+    const list = document.getElementById("measurement-list");
+    if (!list) return;
+    const addBtn = document.querySelector('.add-measure[data-target="measurement-list"]');
+    const ensureBlockCount = (targetCount) => {
+      while (list.querySelectorAll(".measurement-block").length < targetCount) {
+        if (addBtn) {
+          addBtn.click();
+        } else {
+          break;
+        }
+      }
+    };
+
+    ensureBlockCount(rows.length);
+    const blocks = Array.from(list.querySelectorAll(".measurement-block"));
+
+    rows.forEach((row, idx) => {
+      const block = blocks[idx];
+      if (!block || !row || typeof row !== "object") return;
+
+      const categorySelect = block.querySelector('select[name="measure_category_id"]');
+      if (categorySelect && row.category_id) {
+        categorySelect.value = String(row.category_id);
+        categorySelect.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+
+      const subcategorySelect = block.querySelector('select[name="measure_subcategory_id"]');
+      if (subcategorySelect && row.subcategory_id) {
+        subcategorySelect.value = String(row.subcategory_id);
+        subcategorySelect.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+
+      const qtyInput = block.querySelector('input[name="measure_qty"]');
+      if (qtyInput && row.qty) {
+        qtyInput.value = String(row.qty);
+      }
+
+      const amountInput = block.querySelector('input[name="measure_amount"]');
+      if (amountInput && row.amount) {
+        amountInput.value = String(row.amount);
+      }
+
+      const tailorSelect = block.querySelector('select[name="measure_assigned_tailor"]');
+      if (tailorSelect && row.assigned_tailor) {
+        tailorSelect.value = String(row.assigned_tailor);
+      }
+
+      const orderNoInput = block.querySelector(".measure-order-no-input");
+      if (orderNoInput && row.order_no) {
+        orderNoInput.value = String(row.order_no);
+      }
+      const orderNoVal = block.querySelector(".measure-order-no-value");
+      if (orderNoVal && row.order_no) {
+        orderNoVal.textContent = String(row.order_no);
+      }
+
+      const completedInput = block.querySelector('input[name="measure_completed_date"]');
+      if (completedInput && row.completed_date) {
+        completedInput.value = String(row.completed_date);
+      }
+
+      const deliveryInput = block.querySelector('input[name="measure_delivery_date"]');
+      if (deliveryInput && row.delivery_date) {
+        deliveryInput.value = String(row.delivery_date);
+      }
+
+      const fieldMap = row.fields && typeof row.fields === "object" ? row.fields : {};
+      block.querySelectorAll(".measurement-fields input[name^='measure_']").forEach((input) => {
+        const key = String(input.name || "").replace(/^measure_/, "");
+        if (!key) return;
+        if (Object.prototype.hasOwnProperty.call(fieldMap, key)) {
+          input.value = String(fieldMap[key] || "");
+        }
+      });
+
+      const reqHidden = block.querySelector('input[name="measure_requirements"]');
+      const reqList = String(row.requirements || "")
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const reqSet = new Set(reqList.map((x) => x.toLowerCase()));
+      block.querySelectorAll('.req-toggle input[type="checkbox"]').forEach((checkbox) => {
+        const value = String(checkbox.value || "").trim().toLowerCase();
+        checkbox.checked = reqSet.has(value);
+        checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      if (reqHidden) {
+        reqHidden.value = reqList.join(", ");
+      }
+
+      const notesArea = block.querySelector('textarea[name="measure_notes"]');
+      if (notesArea) {
+        notesArea.value = String(row.notes || "");
+      }
+    });
+
+    if (window.refreshMeasurementTitles) {
+      window.refreshMeasurementTitles(document);
+    }
+  })(prefillMeasurements);
+
+  (function () {
+    const takeBtn = document.getElementById("take-customer-photo-btn");
+    const uploadBtn = document.getElementById("upload-customer-photo-btn");
+    const fileInput = document.getElementById("customer-photo-input");
+    const preview = document.getElementById("customer-photo-preview");
+    const cameraWrap = document.getElementById("customer-photo-camera-wrap");
+    const video = document.getElementById("customer-photo-video");
+    const captureBtn = document.getElementById("capture-customer-photo-btn");
+    const closeBtn = document.getElementById("close-customer-camera-btn");
+    const canvas = document.getElementById("customer-photo-canvas");
+    if (!takeBtn || !uploadBtn || !fileInput || !preview || !cameraWrap || !video || !captureBtn || !closeBtn || !canvas) {
+      return;
+    }
+
+    let customerFiles = [];
+    let stream = null;
+    let customerPhotoMode = "";
+
+    function rebuildInputFiles() {
+      const dt = new DataTransfer();
+      customerFiles.forEach((file) => dt.items.add(file));
+      fileInput.files = dt.files;
+    }
+
+    function clearCustomerPhotos() {
+      customerFiles = [];
+      fileInput.value = "";
+      rebuildInputFiles();
+      renderPreview();
+    }
+
+    function switchPhotoMode(nextMode) {
+      if (customerPhotoMode && customerPhotoMode !== nextMode) {
+        clearCustomerPhotos();
+      }
+      customerPhotoMode = nextMode;
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      stream = null;
+      video.srcObject = null;
+      cameraWrap.classList.add("hidden");
+    }
+
+    function renderPreview() {
+      preview.innerHTML = "";
+      customerFiles.forEach((file, index) => {
+        const reader = new FileReader();
+        reader.onload = function (event) {
+          const box = document.createElement("div");
+          box.className = "image-box";
+          box.innerHTML = `
+            <div class="image-frame">
+              <img src="${event.target.result}" class="preview-click" alt="Customer photo" />
+              <button type="button" class="delete-btn">x</button>
+            </div>
+          `;
+          box.querySelector(".delete-btn")?.addEventListener("click", function () {
+            customerFiles.splice(index, 1);
+            rebuildInputFiles();
+            renderPreview();
+          });
+          preview.appendChild(box);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    uploadBtn.addEventListener("click", function () {
+      stopCamera();
+      switchPhotoMode("upload");
+      fileInput.value = "";
+      fileInput.click();
+    });
+
+    fileInput.addEventListener("change", function () {
+      const picked = Array.from(fileInput.files || []);
+      if (!picked.length) return;
+      customerFiles = customerFiles.concat(picked);
+      rebuildInputFiles();
+      renderPreview();
+    });
+
+    takeBtn.addEventListener("click", async function () {
+      try {
+        switchPhotoMode("camera");
+        stopCamera();
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false,
+        });
+        video.srcObject = stream;
+        cameraWrap.classList.remove("hidden");
+      } catch (_error) {
+        alert("Unable to open camera. Check camera permission and try again.");
+      }
+    });
+
+    captureBtn.addEventListener("click", function () {
+      if (!video.videoWidth || !video.videoHeight) return;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const capturedFile = new File(
+          [blob],
+          `customer_${Date.now()}.jpg`,
+          { type: "image/jpeg" }
+        );
+        customerFiles.push(capturedFile);
+        rebuildInputFiles();
+        renderPreview();
+        stopCamera();
+      }, "image/jpeg", 0.92);
+    });
+
+    closeBtn.addEventListener("click", stopCamera);
+    window.addEventListener("beforeunload", stopCamera);
+  })();
+
+  (function () {
+    const customerInput = document.getElementById("customer-id-display");
+    const hiddenInput = document.getElementById("customer-id-hidden");
+    const statusBadge = document.getElementById("customer-id-status");
+    const topCustomerDisplay = document.getElementById("top-customer-id-display");
+    const nameInput = document.querySelector('input[name="name"]');
+    const phoneInput = document.querySelector('input[name="phone"]');
+    const addressInput = document.querySelector('textarea[name="address"], input[name="address"]');
+    const hiddenPrefix = document.getElementById("order-no-prefix-hidden");
+
+    if (!customerInput || !phoneInput) return;
+
+    const defaultNextId = String(customerInput.getAttribute("data-next-id") || "").trim();
+    let cidTimer = null;
+    let phoneTimer = null;
+    let isLookingUp = false;
+
+    function setOrderNo(orderNo) {
+      if (!orderNo) return;
+      window.currentOrderNo = orderNo;
+      if (hiddenPrefix) hiddenPrefix.value = orderNo;
+      const normalized = String(orderNo).replace(/\\/g, "/");
+      const prefix = normalized.includes("/") ? normalized.split("/")[0].trim() : normalized.trim();
+      if (prefix) {
+        window.currentCustomerPrefix = prefix;
+      }
+      if (window.refreshMeasurementTitles) {
+        window.refreshMeasurementTitles(document);
+      }
+    }
+
+    function updateTopDisplay(val) {
+      if (topCustomerDisplay) {
+        topCustomerDisplay.textContent = val || defaultNextId || "";
+      }
+    }
+
+    function lookupById() {
+      const cid = String(customerInput.value || "").trim();
+      updateTopDisplay(cid);
+      if (!cid || !/^\d+$/.test(cid)) {
+        if (statusBadge) statusBadge.style.display = "none";
+        return;
+      }
+      window.currentCustomerPrefix = cid;
+      if (window.refreshMeasurementTitles) {
+        window.refreshMeasurementTitles(document);
+      }
+
+      isLookingUp = true;
+      fetch(`/customers/lookup_id?customer_id=${encodeURIComponent(cid)}`)
+        .then((res) => (res.ok ? res.json() : { found: false, next_order_no: cid + "/1" }))
+        .then((data) => {
+          if (data && data.found) {
+            if (statusBadge) {
+              statusBadge.textContent = "Existing Customer ID";
+              statusBadge.style.display = "inline-block";
+            }
+            if (data.name && nameInput) nameInput.value = data.name;
+            if (data.phone && phoneInput) phoneInput.value = data.phone;
+            if (data.address && addressInput) addressInput.value = data.address;
+            if (hiddenInput) hiddenInput.value = String(data.id);
+            if (data.next_order_no) {
+              setOrderNo(data.next_order_no);
+            } else {
+              setOrderNo(cid + "/1");
+            }
+          } else {
+            if (statusBadge) statusBadge.style.display = "none";
+            if (hiddenInput) hiddenInput.value = "";
+            const nextNo = (data && data.next_order_no) ? data.next_order_no : (cid + "/1");
+            setOrderNo(nextNo);
+          }
+        })
+        .catch(() => {
+          if (statusBadge) statusBadge.style.display = "none";
+          setOrderNo(cid + "/1");
+        })
+        .finally(() => {
+          isLookingUp = false;
+        });
+    }
+
+    function lookupByPhone() {
+      if (isLookingUp) return;
+      const phone = String(phoneInput.value || "").trim();
+      if (!phone) {
+        if (statusBadge) statusBadge.style.display = "none";
+        return;
+      }
+
+      fetch(`/customers/lookup?phone=${encodeURIComponent(phone)}`)
+        .then((res) => (res.ok ? res.json() : { found: false }))
+        .then((data) => {
+          if (data && data.found && data.id) {
+            const dispId = String(data.display_id || data.id);
+            customerInput.value = dispId;
+            updateTopDisplay(dispId);
+            window.currentCustomerPrefix = dispId;
+            if (hiddenInput) hiddenInput.value = String(data.id);
+            if (statusBadge) {
+              statusBadge.textContent = "Existing Customer ID";
+              statusBadge.style.display = "inline-block";
+            }
+            if (data.name && nameInput && !nameInput.value.trim()) {
+              nameInput.value = data.name;
+            }
+            if (data.next_order_no) {
+              setOrderNo(data.next_order_no);
+            } else {
+              setOrderNo(dispId + "/1");
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    customerInput.addEventListener("input", function () {
+      const cid = String(customerInput.value || "").trim();
+      if (cid && /^\d+$/.test(cid)) {
+        window.currentCustomerPrefix = cid;
+        if (window.refreshMeasurementTitles) {
+          window.refreshMeasurementTitles(document);
+        }
+      }
+      if (cidTimer) clearTimeout(cidTimer);
+      cidTimer = setTimeout(lookupById, 300);
+    });
+    customerInput.addEventListener("change", lookupById);
+
+    phoneInput.addEventListener("input", function () {
+      if (phoneTimer) clearTimeout(phoneTimer);
+      phoneTimer = setTimeout(lookupByPhone, 400);
+    });
+    phoneInput.addEventListener("blur", lookupByPhone);
+
+    // Initial check on page load if prefilled or initial customer ID exists
+    if (customerInput.value && customerInput.value.trim()) {
+      lookupById();
+    } else if (phoneInput.value && phoneInput.value.trim()) {
+      lookupByPhone();
+    }
+  })();
+
+  let lastFocusedMeasureInput = null;
+  function rememberMeasureCursor(input) {
+    if (!input) return;
+    const start = typeof input.selectionStart === "number" ? input.selectionStart : String(input.value || "").length;
+    const end = typeof input.selectionEnd === "number" ? input.selectionEnd : start;
+    input.dataset.cursorStart = String(start);
+    input.dataset.cursorEnd = String(end);
+  }
+
+  function insertRatioAtCursor(input, ratioValue) {
+    if (!input || !ratioValue) return;
+    const rawValue = String(input.value || "");
+    const savedStart = Number.parseInt(input.dataset.cursorStart || "", 10);
+    const savedEnd = Number.parseInt(input.dataset.cursorEnd || "", 10);
+    const selectionStart = Number.isFinite(savedStart)
+      ? savedStart
+      : (typeof input.selectionStart === "number" ? input.selectionStart : rawValue.length);
+    const selectionEnd = Number.isFinite(savedEnd)
+      ? savedEnd
+      : (typeof input.selectionEnd === "number" ? input.selectionEnd : selectionStart);
+    const before = rawValue.slice(0, selectionStart);
+    const after = rawValue.slice(selectionEnd);
+    const nextValue = `${before}${ratioValue}${after}`;
+    const nextCursor = before.length + ratioValue.length;
+    input.value = nextValue;
+    input.focus();
+    if (typeof input.setSelectionRange === "function") {
+      input.setSelectionRange(nextCursor, nextCursor);
+    }
+    rememberMeasureCursor(input);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  document.addEventListener("focusin", (event) => {
+    const input = event.target.closest(".measurement-fields .measure-input");
+    if (!input) return;
+    lastFocusedMeasureInput = input;
+    rememberMeasureCursor(input);
+  });
+
+  ["input", "click", "keyup", "select"].forEach((eventName) => {
+    document.addEventListener(eventName, (event) => {
+      const input = event.target.closest(".measurement-fields .measure-input");
+      if (!input) return;
+      lastFocusedMeasureInput = input;
+      rememberMeasureCursor(input);
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest(".ratio-btn");
+    if (!btn) return;
+    const box = btn.closest(".measure-ratio-box");
+    if (!box) return;
+    const hidden = box.querySelector('input[name="measure_ratio"]');
+    const selected = btn.dataset.ratio || "";
+    box.querySelectorAll(".ratio-btn").forEach((node) => {
+      node.classList.toggle("active", node === btn);
+    });
+    if (hidden) hidden.value = selected;
+
+    const block = btn.closest(".measurement-block");
+    if (!block) return;
+    const measureInputs = Array.from(block.querySelectorAll(".measurement-fields .measure-input"));
+    if (!measureInputs.length) return;
+
+    let targetInput = null;
+    if (lastFocusedMeasureInput && block.contains(lastFocusedMeasureInput)) {
+      targetInput = lastFocusedMeasureInput;
+    } else {
+      targetInput = measureInputs[0];
+    }
+    if (!targetInput) return;
+
+    insertRatioAtCursor(targetInput, selected);
+  });
+
+  function parseNumber(value) {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function formatMoney(value) {
+    return `₹ ${value.toFixed(2)}`;
+  }
+
+  function escapeHtml(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function getDiscountMode() {
+    const hidden = document.querySelector('input[name="discount_type"]');
+    return hidden ? hidden.value : "percent";
+  }
+
+  function getGstMode() {
+    const hidden = document.getElementById("gst-type-input");
+    return hidden && hidden.value === "amount" ? "amount" : "percent";
+  }
+
+  function getMeasurementRows() {
+    return Array.from(document.querySelectorAll(".measurement-list .measurement-block")).map((block) => {
+      const categorySelect = block.querySelector('select[name="measure_category_id"]');
+      const subcategorySelect = block.querySelector('select[name="measure_subcategory_id"]');
+      const qtyInput = block.querySelector('input[name="measure_qty"]');
+      const amountInput = block.querySelector('input[name="measure_amount"]');
+      const categoryId = String(categorySelect?.value || "").trim();
+      const subcategoryId = String(subcategorySelect?.value || "").trim();
+      const category = categoryId ? String(categorySelect?.selectedOptions?.[0]?.textContent || "").trim() : "";
+      const subcategory = subcategoryId ? String(subcategorySelect?.selectedOptions?.[0]?.textContent || "").trim() : "";
+      const qty = Math.max(1, parseNumber(qtyInput?.value || 1));
+      const amount = Math.max(0, parseNumber(amountInput?.value || 0));
+      return {
+        block,
+        categoryId,
+        subcategoryId,
+        category,
+        subcategory,
+        qty,
+        amount,
+        total: qty * amount,
+      };
+    });
+  }
+
+  function getMeasurementSubtotal() {
+    return getMeasurementRows().reduce((sum, row) => sum + row.total, 0);
+  }
+
+  function renderCategorySummary() {
+    const body = document.getElementById("category-summary-body");
+    if (!body) {
+      return;
+    }
+    const rows = getMeasurementRows().filter((row) => row.categoryId || row.subcategoryId || row.amount > 0 || row.qty !== 1);
+    if (!rows.length) {
+      body.innerHTML = '<div class="category-summary-empty">Add category amount to show item details here.</div>';
+      return;
+    }
+    body.innerHTML = rows.map((row) => `
+      <div class="category-summary-row category-summary-item">
+        <div>${escapeHtml(row.category || "-")}</div>
+        <div>${escapeHtml(row.subcategory || "-")}</div>
+        <div>${row.qty}</div>
+        <div class="money-cell">${formatMoney(row.amount)}</div>
+        <div class="money-cell">${formatMoney(row.total)}</div>
+      </div>
+    `).join("");
+  }
+
+  // The order Amount is typed once (above Advance). It is split per unit across the
+  // categories, so each block still posts a measure_amount and the total equals the Amount.
+  let manualAmountTouched = false;
+
+  function syncManualAmount() {
+    const input = document.getElementById("order-amount-input");
+    if (!input) return;
+    const blocks = Array.from(document.querySelectorAll(".measurement-list .measurement-block"));
+    const qtys = blocks.map((b) => Math.max(1, parseNumber(b.querySelector('input[name="measure_qty"]')?.value || 1)));
+    const hiddens = blocks.map((b) => b.querySelector('input[name="measure_amount"]'));
+
+    if (!manualAmountTouched && !String(input.value || "").trim()) {
+      // Restored draft: show the saved total in the Amount box once.
+      const restored = hiddens.reduce((sum, h, i) => sum + (h ? parseNumber(h.value) * qtys[i] : 0), 0);
+      if (restored > 0) {
+        input.value = restored.toFixed(2);
+      }
+    }
+
+    const total = Math.max(0, parseNumber(input.value || 0));
+    const totalQty = qtys.reduce((a, b) => a + b, 0) || 1;
+    const perUnit = total > 0 ? total / totalQty : 0;
+    hiddens.forEach((h) => {
+      if (h) h.value = perUnit > 0 ? String(Math.round(perUnit * 10000) / 10000) : "";
+    });
+  }
+
+  function refreshMeasurementPricing() {
+    syncManualAmount();
+    const wageInput = document.querySelector('[data-cost="wage"]');
+    const subtotal = getMeasurementSubtotal();
+    if (wageInput) {
+      wageInput.value = subtotal > 0 ? subtotal.toFixed(2) : "";
+    }
+    renderCategorySummary();
+    recalcCosts();
+  }
+
+  window.refreshMeasurementPricing = refreshMeasurementPricing;
+
+  function getTaxableForGstConversion() {
+    const wage = getMeasurementSubtotal();
+    const materialTotal = getMaterialTotal();
+    const subtotal = wage + materialTotal;
+    const discount = parseNumber(document.querySelector('[data-cost="discount"]')?.value);
+    const discountMode = getDiscountMode();
+    const rawDiscountValue = discountMode === "amount" ? discount : subtotal * (discount / 100);
+    const discountValue = Math.max(0, Math.min(rawDiscountValue, subtotal));
+    return Math.max(0, subtotal - discountValue);
+  }
+
+  function recalcCosts() {
+    const wage = getMeasurementSubtotal();
+    const discount = parseNumber(document.querySelector('[data-cost="discount"]')?.value);
+    const advance = parseNumber(document.querySelector('[data-cost="advance"]')?.value);
+    const materialTotal = getMaterialTotal();
+    const subtotal = wage + materialTotal;
+    const mode = getDiscountMode();
+    const rawDiscountValue = mode === "amount" ? discount : subtotal * (discount / 100);
+    const discountValue = Math.max(0, Math.min(rawDiscountValue, subtotal));
+    const taxable = Math.max(0, subtotal - discountValue);
+    const gstEnabled = document.getElementById("gst-enabled-input")?.value === "1";
+    const gstIncluded = gstEnabled && Boolean(document.getElementById("gst-included-input")?.checked);
+    const gstMode = getGstMode();
+    const gstInputValue = parseNumber(document.getElementById("gst-input")?.value);
+    const gstAmount = gstEnabled ? (gstMode === "amount" ? Math.max(0, gstInputValue) : Math.max(0, taxable * (gstInputValue / 100))) : 0;
+    const gstPercent = gstEnabled ? (gstMode === "amount" ? (taxable > 0 ? (gstAmount * 100) / taxable : 0) : Math.max(0, gstInputValue)) : 0;
+    const cgstPercent = gstPercent / 2;
+    const sgstPercent = gstPercent / 2;
+    const cgstAmount = gstAmount / 2;
+    const sgstAmount = gstAmount / 2;
+    const total = gstIncluded ? taxable : taxable + gstAmount;
+    const due = total - advance;
+
+    const setText = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = formatMoney(Math.max(0, value));
+    };
+
+    setText("subtotal-value", subtotal);
+    setText("subtotal-display", subtotal);
+    setText("category-total-value", wage);
+    setText("discount-value", discountValue);
+    setText("gst-value", gstAmount);
+    setText("cgst-value", cgstAmount);
+    setText("sgst-value", sgstAmount);
+    setText("total-value", total);
+    setText("amount-value", wage);
+    setText("advance-value", advance);
+    setText("due-value", due);
+
+    const cgstLabel = document.getElementById("cgst-label");
+    const sgstLabel = document.getElementById("sgst-label");
+    const gstLabel = document.getElementById("gst-label");
+    if (gstLabel) gstLabel.textContent = `GST (${gstPercent.toFixed(2)}%)`;
+    if (cgstLabel) cgstLabel.textContent = `CGST (${cgstPercent.toFixed(2)}%)`;
+    if (sgstLabel) sgstLabel.textContent = `SGST (${sgstPercent.toFixed(2)}%)`;
+
+    const totalInput = document.getElementById("total-amount-input");
+    if (totalInput) {
+      totalInput.value = String(Math.max(0, total));
+    }
+    const taxableInput = document.getElementById("taxable-amount-input");
+    if (taxableInput) taxableInput.value = String(Math.max(0, taxable));
+    const gstPercentInput = document.getElementById("gst-percent-input");
+    if (gstPercentInput) gstPercentInput.value = String(Math.max(0, gstPercent));
+    const gstAmountInput = document.getElementById("gst-amount-input");
+    if (gstAmountInput) gstAmountInput.value = String(Math.max(0, gstAmount));
+    const cgstPercentInput = document.getElementById("cgst-percent-input");
+    if (cgstPercentInput) cgstPercentInput.value = String(Math.max(0, cgstPercent));
+    const cgstAmountInput = document.getElementById("cgst-amount-input");
+    if (cgstAmountInput) cgstAmountInput.value = String(Math.max(0, cgstAmount));
+    const sgstPercentInput = document.getElementById("sgst-percent-input");
+    if (sgstPercentInput) sgstPercentInput.value = String(Math.max(0, sgstPercent));
+    const sgstAmountInput = document.getElementById("sgst-amount-input");
+    if (sgstAmountInput) sgstAmountInput.value = String(Math.max(0, sgstAmount));
+  }
+
+  const form = document.querySelector("form");
+  if (form) {
+    form.addEventListener("submit", (event) => {
+      const blocks = Array.from(document.querySelectorAll(".measurement-list .measurement-block"));
+      for (let idx = 0; idx < blocks.length; idx += 1) {
+        const block = blocks[idx];
+        const category = block.querySelector('select[name="measure_category_id"]')?.value?.trim() || "";
+        const subcategory = block.querySelector('select[name="measure_subcategory_id"]')?.value?.trim() || "";
+        const qty = block.querySelector('input[name="measure_qty"]')?.value?.trim() || "";
+        const amount = block.querySelector('input[name="measure_amount"]')?.value?.trim() || "";
+        const notes = block.querySelector('textarea[name="measure_notes"]')?.value?.trim() || "";
+        const reqs = block.querySelector('input[name="measure_requirements"]')?.value?.trim() || "";
+        const tailor = block.querySelector('select[name="measure_assigned_tailor"]')?.value?.trim() || "";
+        const hasFieldValue = Array.from(block.querySelectorAll(".measurement-fields .measure-input"))
+          .some((input) => String(input.value || "").trim() !== "");
+        const hasAnyInput = Boolean(
+          category ||
+          subcategory ||
+          notes ||
+          reqs ||
+          tailor ||
+          amount ||
+          hasFieldValue ||
+          (qty && qty !== "1")
+        );
+        if (!hasAnyInput) {
+          continue;
+        }
+        // if (!category || !subcategory) {
+        //   event.preventDefault();
+        //   alert(`Measurement row ${idx + 1} is incomplete. Select both Category and Sub category.`);
+        //   return;
+        // }
+        // if (parseNumber(amount) <= 0) {
+        //   event.preventDefault();
+        //   alert(`Enter an amount for measurement row ${idx + 1}.`);
+        //   return;
+        // }
+      }
+
+      const totalInput = document.getElementById("total-amount-input");
+      const totalValue = totalInput ? parseNumber(totalInput.value) : 0;
+      // if (totalValue <= 0) {
+      //   event.preventDefault();
+      //   alert("Total cost must be greater than 0.");
+      // }
+    });
+  }
+
+  document.querySelectorAll("[data-cost]").forEach((input) => {
+    input.addEventListener("input", recalcCosts);
+  });
+  document.querySelectorAll(".discount-switch .disc-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.closest("#gst-switch")) return;
+      const mode = btn.dataset.mode;
+      const hidden = document.querySelector('input[name="discount_type"]');
+      if (hidden) hidden.value = mode;
+      btn.parentElement.querySelectorAll(".disc-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      recalcCosts();
+    });
+  });
+  document.querySelectorAll("#gst-switch .disc-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.mode;
+      const currentMode = getGstMode();
+      if (mode !== currentMode) {
+        const gstInputEl = document.getElementById("gst-input");
+        const currentValue = parseNumber(gstInputEl?.value);
+        const taxable = getTaxableForGstConversion();
+        if (gstInputEl) {
+          if (currentMode === "percent" && mode === "amount") {
+            gstInputEl.value = String(Math.max(0, taxable * (currentValue / 100)));
+          } else if (currentMode === "amount" && mode === "percent") {
+            const percent = taxable > 0 ? (currentValue * 100) / taxable : 0;
+            gstInputEl.value = String(Math.max(0, percent));
+          }
+        }
+      }
+      const hidden = document.getElementById("gst-type-input");
+      if (hidden) hidden.value = mode;
+      btn.parentElement.querySelectorAll(".disc-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      recalcCosts();
+    });
+  });
+  const gstInput = document.getElementById("gst-input");
+  const gstEnabled = document.getElementById("gst-enabled-input")?.value === "1";
+  if (!gstEnabled) {
+    document.querySelectorAll('[data-gst-row]').forEach((row) => {
+      row.style.display = "none";
+    });
+    document.querySelectorAll('.gst-included-toggle').forEach((toggle) => {
+      toggle.style.display = "none";
+    });
+    if (gstInput) gstInput.value = "0";
+    const gstTypeInput = document.getElementById("gst-type-input");
+    if (gstTypeInput) gstTypeInput.value = "percent";
+  }
+  if (gstInput) {
+    gstInput.addEventListener("input", recalcCosts);
+    gstInput.addEventListener("change", recalcCosts);
+  }
+  const gstIncludedInput = document.getElementById("gst-included-input");
+  if (gstIncludedInput) {
+    gstIncludedInput.addEventListener("change", recalcCosts);
+  }
+  const orderAmountInput = document.getElementById("order-amount-input");
+  if (orderAmountInput) {
+    ["input", "change"].forEach((evt) => orderAmountInput.addEventListener(evt, () => {
+      manualAmountTouched = true;
+      refreshMeasurementPricing();
+    }));
+  }
+  refreshMeasurementPricing();
+
+  const materialSection = document.getElementById("tailoring-material-section");
+  const materialAddBtn = document.getElementById("add-material-row");
+  const materialTable = document.getElementById("material-table");
+  const wageInput = document.querySelector('[data-cost="wage"]');
+  const materialTotalDisplay = document.getElementById("material-total-display");
+
+  function getMaterialTotal() {
+    const isInventory =
+      document.querySelector('input[name="material_source"]:checked')?.value === "inventory";
+    if (!isInventory || !materialTable) return 0;
+    let total = 0;
+    materialTable.querySelectorAll(".material-row").forEach((row) => {
+      if (row.classList.contains("material-head")) return;
+      const priceInput = row.querySelector('input[name="material_price"]');
+      total += parseNumber(priceInput?.value);
+    });
+    return total;
+  }
+
+  const materialTemplate = document.createElement("template");
+  materialTemplate.innerHTML = `
+    <div class="material-row" data-base-stock="0">
+      <div>
+        <input type="text" name="material_code" class="material-code-input" list="inventory-code-list" placeholder="Code" />
+        <input type="hidden" name="material_item_id" class="material-item-id" />
+      </div>
+      <div><input type="text" class="material-name" readonly /></div>
+      <div><input type="number" class="material-stock" readonly value="0" /></div>
+      <div><input type="number" step="0.01" name="material_qty" value="0" min="0" /></div>
+      <div><input type="number" step="0.01" name="material_unit_price" value="0" min="0" /></div>
+      <div><input type="number" step="0.01" name="material_price" class="material-line-total" readonly value="0" /></div>
+      <div><button type="button" class="btn ghost material-remove">x</button></div>
+    </div>
+  `;
+
+  function parseNumber(value) {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function updateMaterialRow(row) {
+    const codeInput = row.querySelector(".material-code-input");
+    const hiddenId = row.querySelector(".material-item-id");
+    const nameInput = row.querySelector(".material-name");
+    const qtyInput = row.querySelector('input[name="material_qty"]');
+    const priceInput = row.querySelector('input[name="material_unit_price"]');
+    const stockInput = row.querySelector(".material-stock");
+    const lineTotalInput = row.querySelector(".material-line-total");
+
+    if (codeInput) {
+      const code = codeInput.value.trim();
+      const option = document.querySelector(`#inventory-code-list option[value="${code}"]`);
+      if (option) {
+        const itemId = option.dataset.id || "";
+        const itemName = option.dataset.name || "";
+        const qty = parseNumber(option.dataset.qty);
+        const price = parseNumber(option.dataset.price);
+        if (hiddenId) hiddenId.value = itemId;
+        if (nameInput) nameInput.value = itemName;
+        row.dataset.baseStock = String(qty);
+        if (stockInput) stockInput.value = qty;
+        if (priceInput && parseNumber(priceInput.value) === 0) {
+          priceInput.value = price.toFixed(2);
+        }
+      }
+    }
+
+    const baseStock = parseNumber(row.dataset.baseStock || "0");
+    const qtyVal = parseNumber(qtyInput?.value);
+    const priceVal = parseNumber(priceInput?.value);
+    const remaining = Math.max(baseStock - qtyVal, 0);
+    if (stockInput) stockInput.value = remaining;
+    const lineTotal = qtyVal * priceVal;
+    if (lineTotalInput) lineTotalInput.value = lineTotal.toFixed(2);
+  }
+
+  function recalcMaterialTotals() {
+    if (!materialTable) return;
+    let total = 0;
+    materialTable.querySelectorAll(".material-row").forEach((row) => {
+      if (row.classList.contains("material-head")) return;
+      updateMaterialRow(row);
+      const lineInput = row.querySelector('input[name="material_price"]');
+      total += parseNumber(lineInput?.value);
+    });
+    if (materialTotalDisplay) {
+      materialTotalDisplay.textContent = `₹ ${total.toFixed(2)}`;
+    }
+    recalcCosts();
+  }
+
+  function wireMaterialRow(row) {
+    row.querySelectorAll("select, input").forEach((el) => {
+      el.addEventListener("input", recalcMaterialTotals);
+      el.addEventListener("change", recalcMaterialTotals);
+    });
+    const codeInput = row.querySelector(".material-code-input");
+    if (codeInput) {
+      codeInput.addEventListener("input", () => {
+        recalcMaterialTotals();
+      });
+    }
+    const remove = row.querySelector(".material-remove");
+    if (remove) {
+      remove.addEventListener("click", () => {
+        row.remove();
+        recalcMaterialTotals();
+      });
+    }
+  }
+
+  if (materialTable) {
+    materialTable.querySelectorAll(".material-row").forEach((row) => {
+      if (!row.classList.contains("material-head")) wireMaterialRow(row);
+    });
+  }
+
+  if (materialAddBtn && materialTable) {
+    materialAddBtn.addEventListener("click", () => {
+      const clone = materialTemplate.content.cloneNode(true);
+      const row = clone.querySelector(".material-row");
+      if (row) {
+        const footer = materialTable.querySelector(".material-footer");
+        if (footer) {
+          materialTable.insertBefore(row, footer);
+        } else {
+          materialTable.appendChild(row);
+        }
+        wireMaterialRow(row);
+        recalcMaterialTotals();
+      }
+    });
+  }
+
+  document.querySelectorAll('input[name="material_source"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const isInventory = radio.value === "inventory" && radio.checked;
+      if (materialSection) {
+        materialSection.classList.toggle("hidden", !isInventory);
+      }
+      if (wageInput) {
+        if (!isInventory) {
+          wageInput.value = "";
+          recalcCosts();
+        } else {
+          recalcMaterialTotals();
+        }
+      }
+    });
+  });
+});
+</script>
+
+<style>
+  .measure-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 0.9rem;
+    max-height: 5.2rem;
+    overflow-y: auto;
+  }
+
+  .measure-tab {
+    min-width: 2.1rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+
+  .measure-tab:hover {
+    border-color: #3b82f6;
+  }
+
+  .measure-tab:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+
+  .measure-tab.active,
+  .measure-tab[aria-selected="true"] {
+    background: #8b1e2d;
+    border-color: #8b1e2d;
+    color: #fff;
+  }
+
+  .measurement-list .measurement-block.measure-hidden {
+    display: none !important;
+  }
+
+  @media (max-width: 640px) {
+    .measurement-card .card-header {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .measure-tabs {
+      order: 3;
+      flex-basis: 100%;
+      margin: 0;
+    }
+  }
+</style>
+<script>
+  /* Numbered tabs for Measurement categories.
+     All category blocks stay in the DOM (only hidden), so every field value,
+     image selection and form submission is untouched. */
+  document.addEventListener("DOMContentLoaded", function () {
+    const list = document.getElementById("measurement-list");
+    const header = document.querySelector(".measurement-card .card-header");
+    if (!list || !header) return;
+
+    const tabsWrap = document.createElement("div");
+    tabsWrap.className = "measure-tabs";
+    tabsWrap.setAttribute("role", "tablist");
+    tabsWrap.setAttribute("aria-label", "Measurement categories");
+    const heading = header.querySelector("h3");
+    if (heading && heading.nextSibling) {
+      header.insertBefore(tabsWrap, heading.nextSibling);
+    } else {
+      header.appendChild(tabsWrap);
+    }
+
+    let uidSeq = 0;
+    let activeUid = null;
+    const getBlocks = () => Array.from(list.querySelectorAll(":scope > .measurement-block"));
+
+    function render(preferredUid) {
+      const blocks = getBlocks();
+      blocks.forEach((b) => {
+        if (!b.dataset.measureUid) b.dataset.measureUid = "m" + (++uidSeq);
+      });
+      let target = preferredUid || activeUid;
+      if (!blocks.some((b) => b.dataset.measureUid === target)) {
+        // active block was deleted (or none yet): fall back to a valid remaining one
+        target = blocks.length ? blocks[Math.min(blocks.length - 1, 0)].dataset.measureUid : null;
+      }
+      activeUid = target;
+      blocks.forEach((b) => b.classList.toggle("measure-hidden", b.dataset.measureUid !== activeUid));
+
+      tabsWrap.innerHTML = "";
+      blocks.forEach((b, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "measure-tab" + (b.dataset.measureUid === activeUid ? " active" : "");
+        btn.textContent = String(i + 1);
+        btn.dataset.measureUid = b.dataset.measureUid;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", b.dataset.measureUid === activeUid ? "true" : "false");
+        btn.setAttribute("aria-label", "Category " + (i + 1));
+        tabsWrap.appendChild(btn);
+      });
+    }
+
+    tabsWrap.addEventListener("click", (e) => {
+      const btn = e.target.closest(".measure-tab");
+      if (!btn) return;
+      render(btn.dataset.measureUid);
+    });
+
+    let prevCount = getBlocks().length;
+    let ready = false;
+    new MutationObserver(() => {
+      const blocks = getBlocks();
+      let preferred = null;
+      const known = new Set(Array.from(tabsWrap.children).map((t) => t.dataset.measureUid));
+      const fresh = blocks.filter((b) => !b.dataset.measureUid || !known.has(b.dataset.measureUid));
+      if (blocks.length > prevCount && fresh.length) {
+        // newly added category: select it
+        const last = fresh[fresh.length - 1];
+        if (!last.dataset.measureUid) last.dataset.measureUid = "m" + (++uidSeq);
+        preferred = last.dataset.measureUid;
+      } else if (blocks.length < prevCount) {
+        // a category was deleted: keep current if still present, else pick nearest remaining
+        if (!blocks.some((b) => b.dataset.measureUid === activeUid)) {
+          const oldTabs = Array.from(tabsWrap.children);
+          const oldIdx = oldTabs.findIndex((t) => t.dataset.measureUid === activeUid);
+          const pick = blocks[Math.max(0, Math.min(oldIdx, blocks.length - 1))];
+          preferred = pick ? pick.dataset.measureUid : null;
+        }
+      }
+      prevCount = blocks.length;
+      render(preferred);
+      if (window.refreshMeasurementTitles) {
+        window.refreshMeasurementTitles(document);
+      }
+    }).observe(list, { childList: true });
+
+    render();
+    // On edit/prefill, start on category 1 after all rows were created.
+    const first = getBlocks()[0];
+    if (first) render(first.dataset.measureUid);
+    prevCount = getBlocks().length;
+    ready = true;
+  });
+</script>
+
+<style>
+  /* ---- Keyboard-only entry helpers ---- */
+  .order-main select:focus-visible,
+  .order-main input:focus-visible,
+  .order-main textarea:focus-visible,
+  .order-main .btn:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 1px;
+  }
+
+  .req-toggle input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    pointer-events: none;
+  }
+
+  .req-toggle {
+    position: relative;
+  }
+
+  .req-toggle input[type="checkbox"]:focus-visible + label {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+
+  .kbd-hint {
+    margin: 10px 2px 0;
+    font-size: 0.82rem;
+    line-height: 1.9;
+    color: #6f5a49;
+  }
+
+  .kbd-hint kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid #d9c9bd;
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #42352b;
+  }
+</style>
+<script>
+  /* Keyboard-only order entry.
+     Enter            -> next field        Shift+Enter -> previous field (new line inside Notes)
+     Alt+N            -> add category      Alt+1..9    -> jump to category N
+     Alt+PgUp/PgDn    -> previous / next category
+     Alt+I            -> add image         Alt+M       -> add shop-material row
+     Alt+D            -> toggle discount % / amount
+     Ctrl+Enter       -> save order
+     Left / Right     -> previous / next field (in text boxes only once the cursor is at the edge).
+     Requirements     -> Arrow keys move, Space toggles, Enter continues.
+     This only adds key handling; no existing field, name or logic is changed. */
+  document.addEventListener("DOMContentLoaded", function () {
+    const form = document.querySelector("form.stack");
+    if (!form) return;
+
+    const list = document.getElementById("measurement-list");
+    const NON_TEXT = ["hidden", "file", "button", "submit", "reset", "image"];
+
+    const isVisible = (el) => {
+      if (!el.getClientRects().length) return false;
+      return getComputedStyle(el).visibility !== "hidden";
+    };
+
+    function isNavigable(el) {
+      if (el.disabled) return false;
+      const type = (el.type || "").toLowerCase();
+      if (el.tagName === "INPUT") {
+        if (NON_TEXT.includes(type) || el.readOnly) return false;
+        if (type === "radio") {
+          const checked = form.querySelector('input[type="radio"][name="' + el.name + '"]:checked');
+          if (checked ? checked !== el : form.querySelector('input[type="radio"][name="' + el.name + '"]') !== el) {
+            return false;
+          }
+        }
+      } else if (el.tagName === "TEXTAREA" && el.readOnly) {
+        return false;
+      }
+      return isVisible(el);
+    }
+
+    function buildChain() {
+      const all = Array.from(
+        form.querySelectorAll('input, select, textarea, button[type="submit"]')
+      ).filter(isNavigable);
+      // Requirement icons count as ONE stop per category (arrow keys move inside it).
+      const seenGrids = new Set();
+      const chain = all.filter((el) => {
+        const grid = el.closest(".req-grid");
+        if (!grid) return true;
+        if (seenGrids.has(grid)) return false;
+        seenGrids.add(grid);
+        return true;
+      });
+
+      // Order inside a category: ... Sub category -> measurement boxes -> Assign Tailor -> Quantity.
+      // (When the sub category has no measurement boxes, the normal order is kept.)
+      getBlocks().forEach((block) => {
+        const boxes = chain.filter((c) => block.contains(c) && c.matches(".measurement-fields .measure-input"));
+        if (!boxes.length) return;
+        const moved = chain.filter(
+          (c) => block.contains(c) && c.matches('select[name="measure_assigned_tailor"], input[name="measure_qty"]')
+        );
+        moved.forEach((m) => chain.splice(chain.indexOf(m), 1));
+        const at = chain.indexOf(boxes[boxes.length - 1]) + 1;
+        chain.splice(at, 0, ...moved);
+      });
+      return chain;
+    }
+
+    function focusEl(el) {
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: "center" });
+      const type = (el.type || "").toLowerCase();
+      if (
+        typeof el.select === "function" &&
+        (el.tagName === "TEXTAREA" || ["text", "number", "tel", "search", "email", ""].includes(type))
+      ) {
+        try { el.select(); } catch (_) { /* ignore */ }
+      }
+    }
+
+    function indexInChain(chain, el) {
+      let idx = chain.indexOf(el);
+      if (idx >= 0) return idx;
+      const grid = el.closest && el.closest(".req-grid");
+      if (grid) {
+        idx = chain.findIndex((c) => grid.contains(c));
+        if (idx >= 0) return idx;
+      }
+      if (el.type === "radio") {
+        idx = chain.findIndex((c) => c.type === "radio" && c.name === el.name);
+        if (idx >= 0) return idx;
+      }
+      // Fallback: first navigable element after el in document order.
+      idx = chain.findIndex((c) => el.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return idx >= 0 ? idx - 1 : chain.length - 1;
+    }
+
+    const getBlocks = () => (list ? Array.from(list.querySelectorAll(":scope > .measurement-block")) : []);
+    const activeBlock = () => getBlocks().find((b) => !b.classList.contains("measure-hidden")) || getBlocks()[0];
+
+    function firstFieldOf(block) {
+      return block && block.querySelector(".category-select, .measure-order-no-input");
+    }
+
+    function showBlock(block) {
+      if (!block) return;
+      const tab = document.querySelector('.measure-tab[data-measure-uid="' + (block.dataset.measureUid || "") + '"]');
+      if (tab) tab.click();
+      requestAnimationFrame(() => focusEl(block.querySelector(".category-select")));
+    }
+
+    function goToCategory(n) {
+      const blocks = getBlocks();
+      if (n >= 0 && n < blocks.length) showBlock(blocks[n]);
+    }
+
+    function stepCategory(delta) {
+      const blocks = getBlocks();
+      const cur = blocks.indexOf(activeBlock());
+      goToCategory(Math.max(0, Math.min(blocks.length - 1, cur + delta)));
+    }
+
+    function addCategory() {
+      const btn = document.querySelector('.add-measure[data-target="measurement-list"]');
+      if (!btn) return;
+      btn.click();
+      setTimeout(() => {
+        const blocks = getBlocks();
+        showBlock(blocks[blocks.length - 1]);
+      }, 80);
+    }
+
+    function addMaterialRow() {
+      const section = document.getElementById("tailoring-material-section");
+      const shopRadio = form.querySelector('input[name="material_source"][value="inventory"]');
+      if (section && section.classList.contains("hidden") && shopRadio) shopRadio.click();
+      const addBtn = document.getElementById("add-material-row");
+      if (!addBtn) return;
+      addBtn.click();
+      setTimeout(() => {
+        const codes = document.querySelectorAll("#material-table .material-code-input");
+        focusEl(codes[codes.length - 1]);
+      }, 80);
+    }
+
+    /* ---------- Enter / Shift+Enter: move between fields ---------- */
+    form.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target;
+      if (!el || !el.matches || !el.matches("input, select, textarea")) return;
+      const type = (el.type || "").toLowerCase();
+      if (el.tagName === "INPUT" && ["button", "submit", "reset", "image", "file"].includes(type)) return;
+      if (el.tagName === "TEXTAREA" && e.shiftKey) return; // allow a new line in Notes
+
+      e.preventDefault(); // also stops Enter from submitting the form by accident
+      const dir = e.shiftKey ? -1 : 1;
+
+      // Enter on Amount -> go to the next category if there is one.
+      if (dir > 0 && el.matches(".measure-amount-input")) {
+        const block = el.closest(".measurement-block");
+        const blocks = getBlocks();
+        const i = blocks.indexOf(block);
+        if (i >= 0 && i < blocks.length - 1) {
+          showBlock(blocks[i + 1]);
+          return;
+        }
+      }
+
+      const chain = buildChain();
+      const idx = indexInChain(chain, el);
+      const target = chain[idx + dir];
+      if (target) {
+        focusEl(target);
+      } else if (dir > 0) {
+        focusEl(form.querySelector('button[type="submit"]'));
+      }
+    }, true);
+
+    /* ---------- Arrow keys inside the Requirements icons ---------- */
+    form.addEventListener("keydown", function (e) {
+      const el = e.target;
+      if (!el.matches || !el.matches('.req-toggle input[type="checkbox"]')) return;
+      const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+      if (!(e.key in keys)) return;
+      const grid = el.closest(".req-grid");
+      if (!grid) return;
+      const boxes = Array.from(grid.querySelectorAll('.req-toggle input[type="checkbox"]')).filter(isVisible);
+      const i = boxes.indexOf(el);
+      const next = boxes[i + keys[e.key]];
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    });
+
+    /* ---------- Left / Right arrows switch between fields (whole page) ---------- */
+    const ARROW_SKIP_TYPES = ["radio", "date", "datetime-local", "time", "month", "week", "range", "file",
+      "button", "submit", "reset", "image", "hidden"];
+    form.addEventListener("keydown", function (e) {
+      if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.isComposing) return;
+      const el = e.target;
+      if (!el.matches || !el.matches("input, select, textarea")) return;
+      if (el.matches('.req-toggle input[type="checkbox"]')) return; // has its own arrow handling
+      const type = (el.type || "").toLowerCase();
+      if (el.tagName === "INPUT" && ARROW_SKIP_TYPES.includes(type)) return; // radios / date segments keep native arrows
+      const dir = e.key === "ArrowRight" ? 1 : -1;
+
+      // Text boxes: move the text cursor first, hop to the neighbouring field once at the edge.
+      const textual = el.tagName === "TEXTAREA" ||
+        (el.tagName === "INPUT" && el.selectionStart != null && type !== "checkbox");
+      if (textual) {
+        const len = (el.value || "").length;
+        const start = el.selectionStart, end = el.selectionEnd;
+        const allSelected = len > 0 && start === 0 && end === len;
+        const atEdge = len === 0 || allSelected ||
+          (dir > 0 ? start === len && end === len : start === 0 && end === 0);
+        if (!atEdge) return;
+      }
+
+      const chain = buildChain();
+      const target = chain[indexInChain(chain, el) + dir];
+      if (target) {
+        e.preventDefault();
+        focusEl(target);
+      }
+    });
+
+    /* ---------- Global shortcuts ---------- */
+    document.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        const save = form.querySelector('button[type="submit"]');
+        if (form.requestSubmit) form.requestSubmit(save || undefined);
+        else if (save) save.click();
+        return;
+      }
+
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+
+      if (e.code === "KeyN") {
+        e.preventDefault();
+        addCategory();
+      } else if (/^Digit[1-9]$/.test(e.code)) {
+        e.preventDefault();
+        goToCategory(Number(e.code.slice(5)) - 1);
+      } else if (e.code === "PageUp") {
+        e.preventDefault();
+        stepCategory(-1);
+      } else if (e.code === "PageDown") {
+        e.preventDefault();
+        stepCategory(1);
+      } else if (e.code === "KeyI") {
+        const btn = activeBlock() && activeBlock().querySelector(".add-image-btn");
+        if (btn) {
+          e.preventDefault();
+          btn.click();
+        }
+      } else if (e.code === "KeyM") {
+        e.preventDefault();
+        addMaterialRow();
+      } else if (e.code === "KeyD") {
+        const other = form.querySelector(".disc-btn:not(.active)");
+        if (other) {
+          e.preventDefault();
+          other.click();
+        }
+      }
+    });
+
+    /* ---------- Start typing straight away ---------- */
+    setTimeout(function () {
+      const active = document.activeElement;
+      if (active && active !== document.body && form.contains(active)) return;
+      const name = form.querySelector('input[name="name"]');
+      if (name && !name.value.trim()) {
+        focusEl(name);
+      } else {
+        focusEl(firstFieldOf(activeBlock()));
+      }
+    }, 150);
+  });
+</script>
+
+<script>
+  /* Measurement boxes: allow fractions (1/2, 1 1/2, 1-1/2, 21/4) or decimals (1.5, .75). */
+  (function () {
+    var BOX = ".measurement-fields .measure-input";
+    var ALLOWED = /[^0-9 .,\/\-\u00bd\u00bc\u00be\u2153\u2154\u215b\u215c\u215d\u215e"']/g;
+    function prep(input) {
+      if (!input || input.dataset.fracReady === "1") return;
+      input.dataset.fracReady = "1";
+      if (input.type === "number") input.type = "text";   // number boxes reject "1/2" and "1 1/2"
+      input.removeAttribute("list"); input.removeAttribute("min"); input.removeAttribute("max"); input.removeAttribute("step");
+      input.setAttribute("inputmode", "text");            // keyboard that has "/" and "."
+      input.setAttribute("autocomplete", "off");
+    }
+    document.addEventListener("focusin", function (e) {
+      var input = e.target.closest && e.target.closest(BOX);
+      if (input) prep(input);
+    });
+    document.addEventListener("input", function (e) {
+      var input = e.target.closest && e.target.closest(BOX);
+      if (!input) return;
+      prep(input);
+      var cleaned = input.value.replace(ALLOWED, "");
+      if (cleaned !== input.value) {
+        var pos = (input.selectionStart || cleaned.length) - (input.value.length - cleaned.length);
+        input.value = cleaned;
+        if (input.setSelectionRange) input.setSelectionRange(Math.max(pos, 0), Math.max(pos, 0));
+      }
+    }, true);
+    document.querySelectorAll(BOX).forEach(prep);
+  })();
+</script>
+{% endblock %}

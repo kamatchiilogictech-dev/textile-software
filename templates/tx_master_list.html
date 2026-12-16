@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi {{ cfg.icon }}"></i> {{ cfg.title }}</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; {{ cfg.title }}</div>
+  </div>
+  <div class="tx-actions"><a class="btn primary" href="{{ url_for('textile.master_new', kind=kind) }}">+ Add {{ cfg.singular }}</a></div>
+</div>
+<section class="tx-panel">
+  <div class="tx-toolbar"><div class="tx-search"><i class="bi bi-search"></i><input id="txFilter" type="text" placeholder="Search {{ cfg.title }}..." autocomplete="off"></div></div>
+  <div class="tx-table-wrap"><table class="tx-table" id="txMaster">
+    <thead><tr><th>#</th>{% for c in cfg.cols %}<th>{{ labels[c] }}</th>{% endfor %}<th class="center">Action</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        {% for c in cfg.cols %}{% set v = r[c] %}
+          {% if c == 'status' %}<td><span class="tx-pill {{ v|slug }}">{{ v }}</span></td>
+          {% elif c in ('rate',) %}<td class="num">&#8377;{{ v|inr(2) }}</td>
+          {% elif c in ('qty', 'qty_kg', 'stock_qty') %}<td class="num">{{ v|inr(2) }}</td>
+          {% elif c in ('start_date', 'end_date', 'dye_date') %}<td>{{ v|dmy }}</td>
+          {% else %}<td>{{ v if v else '-' }}</td>{% endif %}
+        {% endfor %}
+        <td class="center"><span class="tx-row-actions">
+          <a class="tx-icon-btn edit" href="{{ url_for('textile.master_edit', kind=kind, rec_id=r.id) }}" title="Edit"><i class="bi bi-pencil-square"></i></a>
+          <form method="post" action="{{ url_for('textile.master_delete', kind=kind, rec_id=r.id) }}" onsubmit="return confirm('Delete this record?');">
+            <button class="tx-icon-btn del" type="submit" title="Delete"><i class="bi bi-trash3"></i></button></form>
+        </span></td>
+      </tr>
+      {% else %}<tr><td colspan="{{ cfg.cols|length + 2 }}" class="tx-empty">Nothing here yet. Use &ldquo;Add {{ cfg.singular }}&rdquo; to create the first record.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.getElementById("txFilter").addEventListener("input", function () {
+    var q = this.value.toLowerCase();
+    document.querySelectorAll("#txMaster tbody tr").forEach(function (tr) { tr.style.display = tr.textContent.toLowerCase().indexOf(q) > -1 ? "" : "none"; });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi bi-bag-heart"></i> {{ order.order_no }}</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; <a href="{{ url_for('textile.sales_list') }}">Sales Orders</a> &rsaquo; {{ order.order_no }}</div>
+  </div>
+  <div class="tx-actions">
+    <button class="btn ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+    <a class="btn ghost" href="{{ url_for('textile.sales_edit', order_id=order.id) }}"><i class="bi bi-pencil-square"></i> Edit</a>
+    <a class="btn ghost" href="{{ url_for('textile.sales_list') }}">Back</a>
+  </div>
+</div>
+<section class="tx-panel">
+  <div class="tx-form-grid">
+    <div><small class="muted">Customer</small><div><strong>{{ order.customer_name }}</strong></div></div>
+    <div><small class="muted">Order date</small><div><strong>{{ order.order_date|dmy }}</strong></div></div>
+    <div><small class="muted">Status</small><div><span class="tx-pill {{ order.status|slug }}">{{ order.status }}</span></div></div>
+    <form method="post" action="{{ url_for('textile.sales_status', order_id=order.id) }}" class="tx-noprint">
+      <label>Change status<select name="status" onchange="this.form.submit()">{% for s in statuses %}<option {% if s == order.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label></form>
+  </div>
+</section>
+<section class="tx-panel">
+  <div class="tx-table-wrap"><table class="tx-table">
+    <thead><tr><th>#</th><th>Product</th><th class="num">Quantity</th><th class="num">Rate (&#8377;)</th><th class="num">Amount (&#8377;)</th></tr></thead>
+    <tbody>{% for it in items %}<tr><td>{{ loop.index }}</td><td>{{ it.product }}</td><td class="num">{{ it.qty|inr(2) }}</td><td class="num">{{ it.rate|inr(2) }}</td><td class="num">{{ it.amount|inr(2) }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="4" class="num">Total Amount</td><td class="num">&#8377; {{ order.total_amount|inr(2) }}</td></tr></tfoot>
+  </table></div>
+</section>
+{% endblock %}

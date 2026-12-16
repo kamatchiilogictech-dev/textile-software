@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .attendance-report { display:grid; gap:20px; }
+  .attendance-hero {
+    display:flex; justify-content:space-between; align-items:center; gap:18px;
+    padding:24px 28px; border:1px solid #dce4f0; border-radius:18px;
+    background:linear-gradient(120deg,#eef3ff 0%,#f4edff 52%,#e8faf4 100%);
+    box-shadow:0 8px 24px rgba(35,48,80,.09);
+  }
+  .attendance-hero h1 { margin:0 0 5px; color:#24365f; font-size:clamp(25px,3vw,36px); font-weight:800; }
+  .attendance-hero p { margin:0; color:#65718a; }
+  .attendance-hero .btn { white-space:nowrap; }
+  .attendance-filter {
+    display:flex; flex-wrap:wrap; align-items:end; gap:14px;
+    padding:18px; border:1px solid #dce5f0; border-radius:16px; background:#f7faff;
+  }
+  .attendance-filter label { display:grid; gap:6px; min-width:190px; color:#34415b; font-size:13px; font-weight:700; }
+  .attendance-filter .filter-input { width:100%; min-height:43px; }
+  .attendance-actions { display:flex; flex-wrap:wrap; gap:9px; margin-left:auto; }
+  .attendance-month-title { margin:2px 0 0; color:#263b67; font-size:25px; font-weight:800; }
+  .staff-attendance-card { padding:20px; border:1px solid #e0e6ef; border-radius:17px; background:#fff; box-shadow:0 5px 18px rgba(35,48,80,.07); }
+  .staff-card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:15px; margin-bottom:16px; border-bottom:1px solid #edf0f5; }
+  .staff-identity { min-width:0; }
+  .staff-identity h3 { margin:0; color:#24365f; font-size:19px; font-weight:800; }
+  .staff-identity p { margin:4px 0 0; color:#788398; font-size:13px; }
+  .staff-summary { display:grid; grid-template-columns:repeat(5,minmax(100px,1fr)); gap:10px; margin-bottom:18px; }
+  .summary-item { padding:11px 12px; border:1px solid #e8edf4; border-radius:11px; background:#fafbfd; }
+  .summary-item span { display:block; color:#788398; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.035em; }
+  .summary-item strong { display:block; margin-top:3px; color:#273858; font-size:20px; }
+  .summary-item.present { background:#f0fbf4; border-color:#d4f0dd; }
+  .summary-item.absent { background:#fff3f3; border-color:#f5dada; }
+  .summary-item.half { background:#fff9e9; border-color:#f3e5b9; }
+  .summary-item.leave { background:#eff6ff; border-color:#d8e7fb; }
+  .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px; }
+  .calendar-weekday { padding:8px 4px; border-radius:8px; background:#293e6c; color:#fff; text-align:center; font-size:12px; font-weight:700; }
+  .calendar-day, .calendar-empty { min-height:67px; border-radius:9px; }
+  .calendar-empty { background:transparent; }
+  .calendar-day { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; border:1px solid #e8edf3; background:#fbfcfe; }
+  .calendar-day .day-number { color:#526078; font-size:12px; font-weight:700; }
+  .calendar-day .day-status { min-width:29px; padding:3px 7px; border-radius:6px; background:#edf1f6; color:#69758a; text-align:center; font-size:12px; font-weight:800; }
+  .calendar-day.c-P { border-color:#c9ebd4; background:#effbf3; }
+  .calendar-day.c-P .day-status { background:#d5f4df; color:#16713a; }
+  .calendar-day.c-A { border-color:#f3d0d0; background:#fff3f3; }
+  .calendar-day.c-A .day-status { background:#fbdada; color:#a42626; }
+  .calendar-day.c-H { border-color:#f0e1b3; background:#fff9e9; }
+  .calendar-day.c-H .day-status { background:#f9edc5; color:#8a6410; }
+  .calendar-day.c-L { border-color:#d4e3f8; background:#f1f7ff; }
+  .calendar-day.c-L .day-status { background:#dceaff; color:#245da5; }
+  .attendance-legend { display:flex; flex-wrap:wrap; gap:14px; margin-top:15px; color:#66738a; font-size:12px; }
+  .legend-item { display:flex; align-items:center; gap:6px; }
+  .legend-dot { width:10px; height:10px; border-radius:3px; }
+  .legend-P { background:#36a765; } .legend-A { background:#dc5555; } .legend-H { background:#e2b43b; } .legend-L { background:#5794df; }
+  .empty-report { padding:35px 18px; border:1px dashed #cbd5e1; border-radius:14px; color:#748096; text-align:center; background:#fafcff; }
+  @media(max-width:760px) {
+    .attendance-hero { align-items:flex-start; flex-direction:column; padding:20px; }
+    .attendance-filter { align-items:stretch; }
+    .attendance-filter label { width:100%; }
+    .attendance-actions { width:100%; margin-left:0; }
+    .attendance-actions .btn { flex:1; text-align:center; }
+    .staff-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .summary-item:last-child { grid-column:span 2; }
+    .staff-attendance-card { padding:14px; }
+    .calendar-grid { gap:4px; }
+    .calendar-day,.calendar-empty { min-height:53px; }
+    .calendar-weekday { padding:7px 1px; font-size:10px; }
+    .calendar-day .day-number { font-size:10px; }
+    .calendar-day .day-status { min-width:23px; padding:2px 5px; font-size:11px; }
+  }
+</style>
+
+<div class="attendance-report">
+  <div class="attendance-hero">
+    <div>
+      <h1>Attendance Report</h1>
+      <p>Monthly staff attendance with a clear day-by-day calendar.</p>
+    </div>
+    <a class="btn ghost" href="{{ url_for('attendance') }}"><i class="bi bi-calendar-check"></i> Daily Attendance</a>
+  </div>
+
+  <section class="card">
+    <form method="get" class="attendance-filter" action="{{ url_for('attendance_report') }}">
+      <label>Month
+        <input class="filter-input" type="month" name="month" value="{{ report.month_key }}" />
+      </label>
+      <label>Staff Member
+        <select class="filter-input" name="staff_id">
+          <option value="">All staff</option>
+          {% for s in all_staff %}
+          <option value="{{ s.id }}" {% if staff_id == s.id %}selected{% endif %}>{{ s.tailor_code }} - {{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn primary" type="submit"><i class="bi bi-search"></i> View Report</button>
+      <div class="attendance-actions">
+        <a class="btn ghost" href="{{ url_for('attendance_report_download', format='csv', month=report.month_key, staff_id=staff_id or '') }}"><i class="bi bi-file-earmark-spreadsheet"></i> Download Excel (CSV)</a>
+        <a class="btn primary" href="{{ url_for('attendance_report_download', format='pdf', month=report.month_key, staff_id=staff_id or '') }}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
+      </div>
+    </form>
+  </section>
+
+  <h2 class="attendance-month-title">{{ report.month_label }}</h2>
+
+  {% if report.rows %}
+    {% for r in report.rows %}
+    <section class="staff-attendance-card">
+      <div class="staff-card-head">
+        <div class="staff-identity">
+          <h3>{{ r.name }}</h3>
+          <p>Staff ID: {{ r.code }}</p>
+        </div>
+        <a class="btn ghost btn-sm" href="{{ url_for('tailor_detail', tailor_id=r.id) }}">View Staff</a>
+      </div>
+
+      <div class="staff-summary">
+        <div class="summary-item present"><span>Present</span><strong>{{ r.present }}</strong></div>
+        <div class="summary-item absent"><span>Absent</span><strong>{{ r.absent }}</strong></div>
+        <div class="summary-item half"><span>Half Day</span><strong>{{ r.half }}</strong></div>
+        <div class="summary-item leave"><span>Leave</span><strong>{{ r.leave }}</strong></div>
+        <div class="summary-item"><span>Days Worked</span><strong>{{ '%g'|format(r.worked) }}</strong></div>
+      </div>
+
+      <div class="calendar-grid" data-month="{{ report.month_key }}">
+        {% for weekday in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] %}
+          <div class="calendar-weekday">{{ weekday }}</div>
+        {% endfor %}
+        {% for c in r.cells %}
+          <div class="calendar-day {% if c %}c-{{ c }}{% endif %}" data-calendar-day="1">
+            <span class="day-number">{{ loop.index }}</span>
+            <span class="day-status">{{ c if c else '—' }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    <div class="attendance-legend">
+      <span class="legend-item"><i class="legend-dot legend-P"></i> P – Present</span>
+      <span class="legend-item"><i class="legend-dot legend-A"></i> A – Absent</span>
+      <span class="legend-item"><i class="legend-dot legend-H"></i> H – Half Day</span>
+      <span class="legend-item"><i class="legend-dot legend-L"></i> L – Leave</span>
+      <span class="legend-item">— No entry</span>
+    </div>
+  {% else %}
+    <div class="empty-report"><i class="bi bi-calendar2-x" style="font-size:28px"></i><p class="mb-0 mt-2">No staff found for this selection.</p></div>
+  {% endif %}
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.calendar-grid[data-month]').forEach(function (grid) {
+      const parts = grid.dataset.month.split('-').map(Number);
+      if (parts.length !== 2 || !parts[0] || !parts[1]) return;
+      const firstWeekday = new Date(parts[0], parts[1] - 1, 1).getDay();
+      const firstDayCell = grid.querySelector('[data-calendar-day]');
+      if (!firstDayCell) return;
+      for (let i = 0; i < firstWeekday; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'calendar-empty';
+        blank.setAttribute('aria-hidden', 'true');
+        grid.insertBefore(blank, firstDayCell);
+      }
+    });
+  });
+</script>
+{% endblock %}

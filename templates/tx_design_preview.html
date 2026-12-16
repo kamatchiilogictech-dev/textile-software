@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi bi-palette2"></i> Fabric Design Preview</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; Fabric Design Preview</div>
+  </div>
+</div>
+
+<section class="tx-design" id="txDesign" style="--fab:#2f6fd1">
+  <!-- shared SVG patterns (colour comes from --fab) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <pattern id="p-plain" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" style="fill:var(--fab)"/></pattern>
+      <pattern id="p-check" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" style="fill:var(--fab)"/>
+        <rect y="6" width="20" height="4" fill="#fff" opacity=".38"/><rect x="6" width="4" height="20" fill="#fff" opacity=".38"/><rect x="6" y="6" width="4" height="4" fill="#000" opacity=".2"/></pattern>
+      <pattern id="p-stripe" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" style="fill:var(--fab)"/>
+        <rect width="3" height="12" fill="#fff" opacity=".42"/></pattern>
+      <pattern id="p-dots" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" style="fill:var(--fab)"/>
+        <circle cx="7" cy="7" r="2.3" fill="#fff" opacity=".6"/></pattern>
+      <pattern id="p-floral" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" style="fill:var(--fab)"/>
+        <g fill="#fff" opacity=".6"><circle cx="15" cy="9" r="2.6"/><circle cx="21" cy="15" r="2.6"/><circle cx="15" cy="21" r="2.6"/><circle cx="9" cy="15" r="2.6"/></g>
+        <circle cx="15" cy="15" r="1.8" fill="#e6a82c"/></pattern>
+      <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient>
+    </defs>
+  </svg>
+
+  <div class="tx-pick">
+    <div class="tx-panel" style="margin:0">
+      <h4>Select Fabric</h4>
+      <select id="txFabric" style="width:100%">{% for f in fabrics %}<option>{{ f }}</option>{% endfor %}</select>
+    </div>
+    <div class="tx-panel" style="margin:0">
+      <h4>Select Pattern</h4>
+      <div class="tx-patterns" id="txPatterns">
+        {% for key, label in [('plain','Plain'),('check','Check'),('stripe','Stripe'),('dots','Dots'),('floral','Floral')] %}
+        <button type="button" class="tx-pattern {% if key == 'check' %}on{% endif %}" data-pattern="{{ key }}" title="{{ label }}">
+          <svg viewBox="0 0 58 58" width="54" height="54"><rect width="58" height="58" fill="url(#p-{{ key }})"/></svg></button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="tx-panel" style="margin:0">
+      <h4>Color</h4>
+      <div class="tx-swatches" id="txSwatches">
+        {% for c in ['#2f6fd1', '#d6293e', '#2e9b57', '#e6a82c', '#d2b48c', '#8f1f29', '#2a211e'] %}
+        <button type="button" class="tx-swatch {% if loop.first %}on{% endif %}" data-color="{{ c }}" style="background: {{ c }}" aria-label="Color {{ c }}"></button>
+        {% endfor %}
+        <label class="tx-swatch" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden" title="Custom colour">
+          <input type="color" id="txCustom" value="#2f6fd1" style="opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer"></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="tx-stage single"><svg id="txStage" viewBox="0 0 200 260" role="img" aria-label="Design preview"></svg></div>
+
+  <div>
+    <h4 style="font-size:1.05rem">Fashion Options</h4>
+    <div class="tx-fashion" id="txFashion">
+      {% for key, label in [('shirt','Shirt'),('saree','Saree'),('dress','Dress'),('kurti','Kurti')] %}
+      <button type="button" data-item="{{ key }}" class="{% if key == 'shirt' %}on{% endif %}">
+        <svg viewBox="0 0 200 260" data-thumb="{{ key }}"></svg>{{ label }}<i class="bi bi-check-circle-fill tick"></i></button>
+      {% endfor %}
+    </div>
+    <button class="btn primary" type="button" id="txPreviewBtn" style="width:100%;margin-top:1rem"><i class="bi bi-eye"></i> Preview Design</button>
+  </div>
+</section>
+
+<div id="txModal" style="display:none;position:fixed;inset:0;background:rgba(20,14,12,.6);z-index:9999;align-items:center;justify-content:center;padding:1rem">
+  <div class="tx-panel" style="max-width:560px;width:100%;margin:0;text-align:center">
+    <svg id="txBig" viewBox="0 0 200 260" style="width:100%;max-height:70vh"></svg>
+    <p id="txCaption" style="font-weight:700;margin:.6rem 0"></p>
+    <button class="btn primary" type="button" id="txClose">Close</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var root = document.getElementById("txDesign");
+  var state = { item: "shirt", pattern: "check", color: "#2f6fd1", fabric: document.getElementById("txFabric").value };
+  var EDGE = 'stroke="#1b1614" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round"';
+
+  function shapes(item, fill, edge) {
+    var f = 'fill="' + fill + '" ' + edge;
+    var all = {
+      shirt: '<path d="M60 40 L82 30 Q100 46 118 30 L140 40 L184 78 L168 112 L146 98 L146 236 L54 236 L54 98 L32 112 L16 78 Z" ' + f + '/>' +
+             '<path d="M82 30 L100 60 L90 68 L72 42 Z M118 30 L100 60 L110 68 L128 42 Z" fill="#fff" fill-opacity=".92" ' + edge + '/>' +
+             '<line x1="100" y1="60" x2="100" y2="236" stroke="#1b1614" stroke-opacity=".3"/>' +
+             '<g fill="#fff" stroke="#1b1614" stroke-opacity=".4"><circle cx="100" cy="90" r="2.2"/><circle cx="100" cy="125" r="2.2"/><circle cx="100" cy="160" r="2.2"/><circle cx="100" cy="195" r="2.2"/></g>' +
+             '<rect x="108" y="96" width="28" height="30" ' + f + '/>',
+      kurti: '<path d="M66 34 Q100 60 134 34 L160 52 L176 112 L152 120 L146 92 L152 236 L100 248 L48 236 L54 92 L48 120 L24 112 L40 52 Z" ' + f + '/>' +
+             '<path d="M66 34 Q100 60 134 34" fill="none" stroke="#e6a82c" stroke-width="3"/><line x1="100" y1="52" x2="100" y2="150" stroke="#e6a82c" stroke-width="2"/>' +
+             '<path d="M100 200 L100 248" stroke="#1b1614" stroke-opacity=".3"/>',
+      dress: '<path d="M72 32 Q100 54 128 32 L138 34 L142 100 L188 248 L12 248 L58 100 L62 34 Z" ' + f + '/>' +
+             '<path d="M58 100 L142 100" stroke="#e6a82c" stroke-width="5"/><path d="M72 32 Q100 54 128 32" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>',
+      saree: '<path d="M52 52 Q70 38 84 34 Q100 52 116 34 Q130 38 148 52 L140 88 L60 88 Z" fill="#e6a82c" ' + edge + '/>' +
+             '<path d="M56 88 L144 88 L160 252 L40 252 Z" ' + f + '/>' +
+             '<path d="M62 40 L84 38 L166 214 L166 252 L134 252 L126 200 Z" ' + f + '/>' +
+             '<path d="M134 252 L126 200 L62 40" fill="none" stroke="#e6a82c" stroke-width="5"/>' +
+             '<path d="M40 252 L160 252" stroke="#e6a82c" stroke-width="6"/>' +
+             '<g stroke="#1b1614" stroke-opacity=".18"><line x1="80" y1="92" x2="70" y2="250"/><line x1="100" y1="92" x2="100" y2="250"/><line x1="120" y1="92" x2="130" y2="250"/></g>'
+    };
+    return all[item];
+  }
+  function body(item, fill, sheen) {
+    var out = '<rect x="93" y="14" width="14" height="22" rx="4" fill="#d9d2cc"/>' + shapes(item, fill, EDGE);
+    if (sheen) out += '<g opacity="' + sheen + '" pointer-events="none">' + shapes(item, "url(#sheen)", 'stroke="none"') + '</g>';
+    return out;
+  }
+  function sheenFor(name) { name = name.toLowerCase(); return name.indexOf("silk") > -1 ? ".9" : name.indexOf("satin") > -1 ? ".7" : ""; }
+  function render() {
+    root.style.setProperty("--fab", state.color);
+    var fill = "url(#p-" + state.pattern + ")", sh = sheenFor(state.fabric);
+    document.getElementById("txStage").innerHTML = body(state.item, fill, sh);
+    root.querySelectorAll("svg[data-thumb]").forEach(function (svg) { svg.innerHTML = body(svg.dataset.thumb, fill, sh); });
+  }
+  function pick(containerId, selector, attr, key) {
+    document.getElementById(containerId).addEventListener("click", function (e) {
+      var b = e.target.closest(selector); if (!b) return;
+      this.querySelectorAll(selector).forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on"); state[key] = b.dataset[attr]; render();
+    });
+  }
+  pick("txPatterns", ".tx-pattern", "pattern", "pattern");
+  pick("txSwatches", ".tx-swatch[data-color]", "color", "color");
+  pick("txFashion", "button[data-item]", "item", "item");
+  document.getElementById("txCustom").addEventListener("input", function () {
+    document.querySelectorAll("#txSwatches .tx-swatch").forEach(function (x) { x.classList.remove("on"); });
+    state.color = this.value; render();
+  });
+  document.getElementById("txFabric").addEventListener("change", function () { state.fabric = this.value; render(); });
+
+  var modal = document.getElementById("txModal");
+  document.getElementById("txPreviewBtn").addEventListener("click", function () {
+    document.getElementById("txBig").innerHTML = document.getElementById("txStage").innerHTML;
+    document.getElementById("txCaption").textContent = state.item.charAt(0).toUpperCase() + state.item.slice(1) + " \u00B7 " + state.pattern + " \u00B7 " + state.fabric;
+    modal.style.display = "flex";
+  });
+  function close() { modal.style.display = "none"; }
+  document.getElementById("txClose").addEventListener("click", close);
+  modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+  render();
+})();
+</script>
+{% endblock %}

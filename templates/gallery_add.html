@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Add gallery item</h1>
+    <p>Upload a new piece to display on the gallery page.</p>
+  </div>
+  <a class="btn ghost js-back-button" href="{{ url_for('gallery') }}" data-fallback="{{ url_for('gallery') }}">Back</a>
+</div>
+
+<section class="card">
+  <form class="stack" method="post" enctype="multipart/form-data">
+    <label>
+      Category
+      <div class="grid two">
+        <select name="category_id">
+          <option value="">Select category</option>
+          {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="category_name" placeholder="Or type new category" />
+      </div>
+    </label>
+
+    <label>
+      Image name (optional)
+      <input type="text" name="item_name" placeholder="e.g., Pant 1">
+    </label>
+
+    <label>
+      Upload images
+      <input type="file" name="images" accept="image/*" multiple required>
+    </label>
+
+    <div class="actions">
+      <button class="btn primary" type="submit">Save item</button>
+      <a href="{{ url_for('gallery') }}" class="btn ghost">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Reports</h1>
+    <!-- <p>Orders, expenses, inventory & vendor reports</p> -->
+  </div>
+  <a class="btn ghost js-back-button" href="{{ url_for('dashboard') }}" data-fallback="{{ url_for('dashboard') }}">Back</a>
+</div>
+
+<!-- REPORT FILTER -->
+<section class="card report-filter-card">
+
+  <!-- REPORT TYPE TABS -->
+  <div class="tabs-bar report-tabs" role="tablist" aria-label="Report types">
+    <button class="tab-chip active" type="button" data-type="orders">Orders</button>
+    <button class="tab-chip" type="button" data-type="expenses">Expenses</button>
+    <button class="tab-chip" type="button" data-type="inventory">Inventory</button>
+    <button class="tab-chip" type="button" data-type="vendors">Vendors</button>
+  </div>
+
+  <form method="post" action="{{ url_for('reports') }}" id="reportFilterForm">
+
+    <!-- hidden report type -->
+    <input type="hidden" name="type" id="reportType" value="{{ form_data.get('type', 'orders') if form_data else 'orders' }}">
+    <input type="hidden" name="download_format" id="downloadFormat" value="pdf">
+
+    <!-- FILTER ROW -->
+    <div class="report-filter-row">
+
+      <select class="filter-input report-range-select" name="range" onchange="quickRange(this.value, this.form)">
+        <option value="today" {% if selected_range == 'today' %}selected{% endif %}>Today</option>
+        <option value="week" {% if selected_range == 'week' %}selected{% endif %}>This week</option>
+        <option value="month" {% if selected_range == 'month' %}selected{% endif %}>This month</option>
+        <option value="year" {% if selected_range == 'year' %}selected{% endif %}>This year</option>
+        <option value="">Custom</option>
+      </select>
+
+      <input class="filter-input" type="date" name="from_date" id="fromDate" value="{{ form_data.get('from_date', '') if form_data else '' }}" required>
+      <input class="filter-input" type="date" name="to_date" id="toDate" value="{{ form_data.get('to_date', '') if form_data else '' }}" required>
+      <div id="paymentModeWrap">
+        <select class="filter-input" name="payment_mode">
+          <option value="" {% if not form_data or not form_data.get('payment_mode') %}selected{% endif %}>All Payment</option>
+          <option value="Cash" {% if form_data and form_data.get('payment_mode') == 'Cash' %}selected{% endif %}>Cash</option>
+          <option value="GPay" {% if form_data and form_data.get('payment_mode') == 'GPay' %}selected{% endif %}>GPay</option>
+          <option value="Card" {% if form_data and form_data.get('payment_mode') == 'Card' %}selected{% endif %}>Card</option>
+        </select>
+      </div>
+
+      <div class="report-action-group">
+        <input class="btn ghost report-preview-btn" type="submit" value="View">
+        <button
+          class="btn primary report-preview-btn"
+          type="button"
+          id="reportDownloadBtn"
+        >Download</button>
+      </div>
+    </div>
+
+  </form>
+</section>
+
+<!-- DATA TABLES (SHOW ON TAB CLICK) -->
+<section class="card report-data">
+  <div class="report-panel is-active" data-type="orders">
+    <div class="card-header">
+      <h3>Orders</h3>
+    </div>
+    {% if orders_list %}
+    <div class="list-table compact" style="--list-cols: 0.8fr 1.2fr 1.2fr 1fr 0.9fr 1fr;">
+      <div class="list-row list-head">
+        <div>ID</div>
+        <div>Date</div>
+        <div>Customer</div>
+        <div>Total</div>
+        <div>Status</div>
+        <div>Payment Mode</div>
+      </div>
+      {% for o in orders_list %}
+      <div class="list-row">
+        <div>{{ '%06d'|format(o.id or 0) }}</div>
+        <div>{{ o.created_at|date_only }}</div>
+        <div><strong>{{ o.name }}</strong></div>
+        <div>₹ {{ o.total_amount }}</div>
+        <div>{{ o.status }}</div>
+        <div>{{ o.payment_mode or '-' }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">No orders found.</p>
+    {% endif %}
+  </div>
+
+  <div class="report-panel" data-type="expenses">
+    <div class="card-header">
+      <h3>Expenses</h3>
+    </div>
+    {% if expense_list %}
+    <div class="list-table compact" style="--list-cols: 1fr 1.6fr 0.9fr 1.1fr;">
+      <div class="list-row list-head">
+        <div>No</div>
+        <div>Name</div>
+        <div>Amount</div>
+        <div>Date</div>
+      </div>
+      {% for e in expense_list %}
+      <div class="list-row">
+        <div>{{ e.expense_no or '-' }}</div>
+        <div><strong>{{ e.expense_name }}</strong></div>
+        <div>₹ {{ e.amount }}</div>
+        <div>{{ e.created_at|date_only }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">No expenses found.</p>
+    {% endif %}
+  </div>
+
+  <div class="report-panel" data-type="inventory">
+    <div class="card-header">
+      <h3>Inventory</h3>
+    </div>
+    {% if inventory_list %}
+    <div class="list-table compact" style="--list-cols: 1fr 2fr 0.8fr;">
+      <div class="list-row list-head">
+        <div>Code</div>
+        <div>Item</div>
+        <div>Stock Quantity</div>
+      </div>
+      {% for item in inventory_list %}
+      <div class="list-row">
+        <div>{{ item.inventory_code or '-' }}</div>
+        <div><strong>{{ item.name }}</strong></div>
+        <div>{{ item.qty }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">No inventory items.</p>
+    {% endif %}
+  </div>
+
+  <div class="report-panel" data-type="vendors">
+    <div class="card-header">
+      <h3>Vendors</h3>
+    </div>
+    {% if vendors_list %}
+    <div class="list-table compact" style="--list-cols: 1fr 1.4fr 1.6fr 1.2fr 1.2fr;">
+      <div class="list-row list-head">
+        <div>Code</div>
+        <div>Name</div>
+        <div>Phone</div>
+        <div>Date</div>
+        <div>Action</div>
+      </div>
+      {% for v in vendors_list %}
+      <div class="list-row">
+        <div>{{ v.vendor_code or '-' }}</div>
+        <div><strong>{{ v.name }}</strong></div>
+        <div>{{ v.phone or '-' }}</div>
+        <div>{{ v.created_at|date_only }}</div>
+        <div><a class="link" href="{{ url_for('vendors_detail', vendor_id=v.id) }}">Open</a></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted">No vendors found.</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="print-modal hidden" id="report-download-modal">
+  <div class="print-backdrop" id="report-download-backdrop"></div>
+  <div class="print-card">
+    <button class="print-close" type="button" id="report-download-close">&times;</button>
+    <h3>Select Download Format</h3>
+    <div class="print-grid">
+      <div class="print-tile active" data-download-type="pdf">
+        <div class="print-icon"><i class="bi bi-file-earmark-pdf"></i></div>
+        <div>PDF</div>
+      </div>
+      <div class="print-tile" data-download-type="excel">
+        <div class="print-icon"><i class="bi bi-file-earmark-excel"></i></div>
+        <div>Excel</div>
+      </div>
+    </div>
+    <button class="btn primary print-action" type="button" id="report-download-action">Download</button>
+    <button class="btn ghost btn-compact print-all" type="button" id="report-download-all">Print All</button>
+  </div>
+</div>
+
+<!-- SCRIPTS -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const tabs = document.querySelectorAll(".report-tabs [data-type]");
+  const reportTypeInput = document.getElementById("reportType");
+  const reportForm = document.getElementById("reportFilterForm");
+  const panels = document.querySelectorAll(".report-panel");
+  const paymentModeWrap = document.getElementById("paymentModeWrap");
+  const downloadFormatInput = document.getElementById("downloadFormat");
+  const reportDownloadBtn = document.getElementById("reportDownloadBtn");
+  const downloadModal = document.getElementById("report-download-modal");
+  const downloadClose = document.getElementById("report-download-close");
+  const downloadBackdrop = document.getElementById("report-download-backdrop");
+  const downloadTiles = document.querySelectorAll("[data-download-type]");
+  const downloadAction = document.getElementById("report-download-action");
+  const downloadAllAction = document.getElementById("report-download-all");
+  const pdfActionUrl = "{{ url_for('report_generate') }}";
+  const excelActionUrl = "{{ url_for('reports_export_excel') }}";
+  let selectedDownloadType = "pdf";
+
+  const syncPanels = (type) => {
+    panels.forEach((panel) => {
+      panel.classList.toggle("is-active", panel.dataset.type === type);
+    });
+    if (paymentModeWrap) {
+      paymentModeWrap.style.display = type === "orders" ? "" : "none";
+    }
+  };
+
+  tabs.forEach(tab => {
+    tab.addEventListener("click", function () {
+      tabs.forEach(t => t.classList.remove("active"));
+      this.classList.add("active");
+      reportTypeInput.value = this.dataset.type;
+      syncPanels(this.dataset.type);
+    });
+  });
+
+  const selectedTab = Array.from(tabs).find(t => t.dataset.type === reportTypeInput.value);
+  if (selectedTab) {
+    tabs.forEach(t => t.classList.remove("active"));
+    selectedTab.classList.add("active");
+  }
+
+  syncPanels(reportTypeInput.value || "orders");
+
+  const closeDownloadModal = () => {
+    if (downloadModal) {
+      downloadModal.classList.add("hidden");
+    }
+  };
+
+  const setDownloadType = (type) => {
+    selectedDownloadType = type === "excel" ? "excel" : "pdf";
+    if (downloadFormatInput) {
+      downloadFormatInput.value = selectedDownloadType;
+    }
+    downloadTiles.forEach((tile) => {
+      tile.classList.toggle("active", tile.dataset.downloadType === selectedDownloadType);
+    });
+  };
+
+  const submitDownload = (actionUrl, targetName = "") => {
+    if (!reportForm) return;
+    const data = new FormData(reportForm);
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = actionUrl;
+    if (targetName) {
+      form.target = targetName;
+    }
+    form.style.display = "none";
+    data.forEach((value, key) => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = key;
+      input.value = String(value);
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
+    form.remove();
+  };
+
+  const filenameFromHeaders = (response, fallbackName) => {
+    const disposition = response.headers.get("content-disposition") || "";
+    const match = disposition.match(/filename\*=UTF-8''([^;]+)|filename=\"?([^\";]+)\"?/i);
+    const raw = match ? (match[1] || match[2] || "").trim() : "";
+    if (!raw) return fallbackName;
+    try {
+      return decodeURIComponent(raw);
+    } catch (_) {
+      return raw;
+    }
+  };
+
+  const downloadViaFetch = async (actionUrl, fallbackName) => {
+    if (!reportForm) return;
+    const payload = new URLSearchParams();
+    const data = new FormData(reportForm);
+    data.forEach((value, key) => {
+      payload.append(key, String(value));
+    });
+
+    const response = await fetch(actionUrl, {
+      method: "POST",
+      body: payload,
+      credentials: "same-origin",
+      redirect: "follow",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Download failed: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    const filename = filenameFromHeaders(response, fallbackName);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 8000);
+  };
+
+  if (reportDownloadBtn) {
+    reportDownloadBtn.addEventListener("click", () => {
+      setDownloadType("pdf");
+      if (downloadModal) {
+        downloadModal.classList.remove("hidden");
+      }
+    });
+  }
+
+  if (downloadClose) {
+    downloadClose.addEventListener("click", closeDownloadModal);
+  }
+
+  if (downloadBackdrop) {
+    downloadBackdrop.addEventListener("click", closeDownloadModal);
+  }
+
+  downloadTiles.forEach((tile) => {
+    tile.addEventListener("click", () => {
+      setDownloadType(tile.dataset.downloadType || "pdf");
+    });
+  });
+
+  if (downloadAction) {
+    downloadAction.addEventListener("click", async () => {
+      const actionUrl = selectedDownloadType === "excel" ? excelActionUrl : pdfActionUrl;
+      const fallbackName = selectedDownloadType === "excel" ? "report.xls" : "report.pdf";
+      try {
+        await downloadViaFetch(actionUrl, fallbackName);
+      } catch (_) {
+        submitDownload(actionUrl);
+      }
+      closeDownloadModal();
+    });
+  }
+
+  if (downloadAllAction) {
+    downloadAllAction.addEventListener("click", async () => {
+      setDownloadType("pdf");
+      try {
+        await downloadViaFetch(pdfActionUrl, "report.pdf");
+      } catch (_) {
+        submitDownload(pdfActionUrl);
+      }
+      setDownloadType("excel");
+      try {
+        await downloadViaFetch(excelActionUrl, "report.xls");
+      } catch (_) {
+        submitDownload(excelActionUrl);
+      }
+      closeDownloadModal();
+    });
+  }
+});
+
+function quickRange(type, form) {
+  const from = document.getElementById("fromDate");
+  const to = document.getElementById("toDate");
+  const now = new Date();
+
+  if (!from || !to) return;
+
+  if (type === "today") {
+    const d = now.toISOString().split("T")[0];
+    from.value = d;
+    to.value = d;
+  }
+
+  if (type === "month") {
+    from.value = new Date(now.getFullYear(), now.getMonth(), 1)
+      .toISOString().split("T")[0];
+    to.value = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+      .toISOString().split("T")[0];
+  }
+
+  if (type === "year") {
+    from.value = `${now.getFullYear()}-01-01`;
+    to.value = `${now.getFullYear()}-12-31`;
+  }
+
+  if (type === "week") {
+    const start = new Date(now);
+    const day = (start.getDay() + 6) % 7;
+    start.setDate(start.getDate() - day);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    from.value = start.toISOString().split("T")[0];
+    to.value = end.toISOString().split("T")[0];
+  }
+
+  if (type && form) {
+    form.submit();
+  }
+}
+</script>
+
+{% endblock %}

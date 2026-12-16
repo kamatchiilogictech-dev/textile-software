@@ -1,0 +1,547 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Settings</h1>
+  </div>
+</div>
+
+<section class="card settings-card">
+  <div class="tabs-bar settings-tabs" role="tablist" aria-label="Settings tabs">
+    <button class="tab-chip" type="button" data-tab="data-settings">Data Settings</button>
+    <button class="tab-chip" type="button" data-tab="billing-message">Thank You Message</button>
+    <button class="tab-chip" type="button" data-tab="whatsapp-settings">WhatsApp Messages</button>
+    <button class="tab-chip" type="button" data-tab="gst-settings">GST Settings</button>
+    <button class="tab-chip" type="button" data-tab="printer-settings">Printer Settings</button>
+    <button class="tab-chip" type="button" data-tab="login-settings">Login Settings</button>
+    <button class="tab-chip" type="button" data-tab="branding">Branding</button>
+  </div>
+
+  {% if status_message %}
+  <div class="alert alert-info" style="margin: 12px 0 0;">{{ status_message }}</div>
+  {% endif %}
+
+  <div class="tab-panel" data-panel="data-settings">
+    <form class="stack" method="post">
+      <input type="hidden" name="action" value="date_settings" />
+      <div class="settings-grid">
+        <label>
+          Worker Delivery Duration (days)
+          <input type="number" name="worker_days" value="{{ worker_days }}" min="0" />
+        </label>
+        <label>
+          Delivery Duration (days)
+          <input type="number" name="delivery_days" value="{{ delivery_days }}" min="0" />
+        </label>
+      </div>
+      <div class="settings-actions">
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tab-panel" data-panel="billing-message">
+    <form class="stack" method="post" id="billing-settings-form">
+      <input type="hidden" name="action" value="sms_settings" />
+      <div class="settings-grid">
+        <label>
+          Company Name
+          <input
+            type="text"
+            name="company_name"
+            value="{{ company_name or '' }}"
+            placeholder="Enter company name"
+          />
+        </label>
+        <label>
+          Address Line 1
+          <input
+            type="text"
+            name="address_line1"
+            value="{{ address_line1 or '' }}"
+            placeholder="Enter address line 1"
+          />
+        </label>
+        <label>
+          Address Line 2
+          <input
+            type="text"
+            name="address_line2"
+            value="{{ address_line2 or '' }}"
+            placeholder="Enter address line 2"
+          />
+        </label>
+        <label>
+          Address Line 3
+          <input
+            type="text"
+            name="address_line3"
+            value="{{ address_line3 or '' }}"
+            placeholder="Enter address line 3"
+          />
+        </label>
+        <label>
+          Phone Number
+          <input
+            type="text"
+            name="company_phone"
+            value="{{ company_phone or '' }}"
+            placeholder="Enter phone number"
+          />
+        </label>
+      </div>
+      <label class="thank-you-message-label">
+        Thank You Message
+        <textarea
+          name="sms_order_content"
+          rows="4"
+          placeholder="Enter thank-you message for customer bill"
+        >{{ sms_order_content }}</textarea>
+      </label>
+      <!-- <label>
+        Footer Text
+        <input
+          type="text"
+          name="billing_footer_text"
+          value="{{ billing_footer_text or '' }}"
+          placeholder="Powered by @iLogictech"
+          readonly
+        />
+      </label> -->
+      <div class="settings-actions">
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tab-panel" data-panel="whatsapp-settings">
+    <form class="stack" method="post">
+      <input type="hidden" name="action" value="whatsapp_settings" />
+      <div class="settings-grid">
+        <label>
+          <span>Enable WhatsApp share</span>
+          <select name="wa_enabled">
+            <option value="1" {% if wa_enabled %}selected{% endif %}>Yes</option>
+            <option value="0" {% if not wa_enabled %}selected{% endif %}>No</option>
+          </select>
+        </label>
+        <label>
+          Default country code
+          <input type="text" name="wa_country_code" value="{{ wa_country_code }}" placeholder="91" />
+        </label>
+      </div>
+      <p class="muted">These are filled in automatically from the order and your settings when you share: {customer_name}, {customer_id}, {items}, {order_no}, {invoice_id}, {total}, {advance}, {paid}, {balance}, {due_date}, {company_name}, {company_phone}, {address}. Press Enter in the box to start a new line.</p>
+      <label>
+        New order message
+        <textarea name="wa_msg_new" rows="7">{{ wa_msg_new }}</textarea>
+      </label>
+      <label>
+        Order completed message
+        <textarea name="wa_msg_completed" rows="7">{{ wa_msg_completed }}</textarea>
+      </label>
+      <label>
+        Order delivered message
+        <textarea name="wa_msg_delivered" rows="7">{{ wa_msg_delivered }}</textarea>
+      </label>
+      <div class="settings-actions">
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tab-panel" data-panel="gst-settings">
+    <form class="stack" method="post">
+      <input type="hidden" name="action" value="gst_settings" />
+      <div class="settings-grid">
+        <label>
+          GST NO
+          <input
+            type="text"
+            name="gst_no"
+            value="{{ gst_no or '' }}"
+            placeholder="Enter GST number"
+          />
+        </label>
+        <label>
+          GST Value Mode
+          <select name="gst_value_mode" id="gst-value-mode">
+            <option value="percent" {% if (gst_value_mode or 'percent') == 'percent' %}selected{% endif %}>Percentage (%)</option>
+            <option value="amount" {% if (gst_value_mode or 'percent') == 'amount' %}selected{% endif %}>Amount (₹)</option>
+          </select>
+        </label>
+        <label>
+          Default GST Percentage (%)
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            name="default_gst_percent"
+            id="default-gst-percent"
+            value="{{ default_gst_percent or '0' }}"
+            placeholder="Enter GST %"
+          />
+        </label>
+        <label>
+          Default GST Amount (₹)
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            name="default_gst_amount"
+            id="default-gst-amount"
+            value="{{ default_gst_amount or '0' }}"
+            placeholder="Enter GST amount"
+          />
+        </label>
+        <label>
+          CGST Split
+          <input type="text" id="cgst-preview" value="0" readonly />
+        </label>
+        <label>
+          SGST Split
+          <input type="text" id="sgst-preview" value="0" readonly />
+        </label>
+        <label class="gst-toggle-field">
+          <span>Enable GST - Tailoring</span>
+          <span class="gst-toggle-row">
+            <input type="checkbox" name="gst_enable_tailoring" value="1" {% if gst_enable_tailoring %}checked{% endif %} />
+            <span class="gst-toggle-help">Apply GST in Tailoring Order</span>
+          </span>
+        </label>
+        <label class="gst-toggle-field">
+          <span>Enable GST - Alteration</span>
+          <span class="gst-toggle-row">
+            <input type="checkbox" name="gst_enable_alteration" value="1" {% if gst_enable_alteration %}checked{% endif %} />
+            <span class="gst-toggle-help">Apply GST in Alteration Order</span>
+          </span>
+        </label>
+        <label class="gst-toggle-field">
+          <span>Enable GST - Material</span>
+          <span class="gst-toggle-row">
+            <input type="checkbox" name="gst_enable_material" value="1" {% if gst_enable_material %}checked{% endif %} />
+            <span class="gst-toggle-help">Apply GST in Material Purchase</span>
+          </span>
+        </label>
+      </div>
+      <div class="settings-actions">
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tab-panel" data-panel="printer-settings">
+    <form class="stack" method="post">
+      <input type="hidden" name="action" value="printer_settings" />
+      <div class="settings-grid">
+        <label>
+          Default Printer Name
+          <select name="default_printer_name">
+            <option value="">Select printer</option>
+            {% if default_printer_name and default_printer_name not in installed_printers %}
+            <option value="{{ default_printer_name }}" selected>{{ default_printer_name }} (Unavailable)</option>
+            {% endif %}
+            {% for printer_name in installed_printers %}
+            <option value="{{ printer_name }}" {% if default_printer_name == printer_name %}selected{% endif %}>{{ printer_name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="printer-toggle">
+          <span>Enable Direct Printer</span>
+          <span class="toggle-row">
+            <input type="checkbox" name="auto_print_on_click" value="1" {% if auto_print_on_click %}checked{% endif %} />
+            <span class="toggle-help">When ON, Print actions send directly to the selected printer.</span>
+          </span>
+        </label>
+        <div class="printer-softcopy-note">
+          Softcopy is always saved to <code>print_softcopies</code> in the app/exe folder.
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tab-panel" data-panel="login-settings">
+    <form class="stack" method="post" autocomplete="off">
+      <input type="hidden" name="action" value="login_settings" />
+      <div class="settings-grid">
+        <label>
+          Username
+          <input
+            type="text"
+            name="login_username"
+            value="{{ login_username or '' }}"
+            placeholder="Enter username"
+            required
+          />
+        </label>
+        <label>
+          Current Password
+          <input
+            type="password"
+            name="current_password"
+            placeholder="Enter current password"
+            required
+          />
+        </label>
+        <label>
+          New Password
+          <input
+            type="password"
+            name="new_password"
+            placeholder="Enter new password"
+            required
+          />
+        </label>
+        <label>
+          Confirm New Password
+          <input
+            type="password"
+            name="confirm_password"
+            placeholder="Re-enter new password"
+            required
+          />
+        </label>
+      </div>
+      <div class="settings-actions">
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="tab-panel" data-panel="branding">
+    <form class="stack" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="branding_settings" />
+      <p class="branding-help">Upload the images used throughout the application. Leave any upload field empty to keep its current image.</p>
+      <h3 class="branding-section-title">Login Screen</h3>
+      <div class="settings-grid branding-grid">
+        <label>
+          Left Side / Storefront Image
+          <img class="branding-preview branding-preview-wide" src="{{ branding_url('login_storefront_image', 'OIL3.jpg') }}" alt="Current login storefront image" />
+          <input type="file" name="login_storefront_image" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+        <label>
+          Login Background Image
+          <img class="branding-preview branding-preview-wide" src="{{ branding_url('login_background_image', 'loginbg.jpg') }}" alt="Current login background image" />
+          <input type="file" name="login_background_image" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+        <label>
+          Login Form Logo
+          <img class="branding-preview" src="{{ branding_url('login_logo_image', 'loginlogo4.jpeg') }}" alt="Current login form logo" />
+          <input type="file" name="login_logo_image" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+        <label>
+          Login Form Accent Image
+          <img class="branding-preview" src="{{ branding_url('login_accent_image', 'nool.png') }}" alt="Current login accent image" />
+          <input type="file" name="login_accent_image" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+      </div>
+      <h3 class="branding-section-title">Dashboard</h3>
+      <div class="settings-grid branding-grid">
+        <label>
+          Dashboard Company Name
+          <input type="text" name="dashboard_company_name" value="{{ dashboard_company_name or 'iLogic Tech' }}" required />
+        </label>
+        <label>
+          Sidebar Logo
+          <img class="branding-preview branding-preview-wide" src="{{ branding_url('dashboard_sidebar_logo', 'width_550.webp') }}" alt="Current sidebar logo" />
+          <input type="file" name="dashboard_sidebar_logo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+        <label>
+          Header Logo
+          <img class="branding-preview" src="{{ branding_url('dashboard_header_logo', 'premier5.png') }}" alt="Current dashboard header logo" />
+          <input type="file" name="dashboard_header_logo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+      </div>
+      <h3 class="branding-section-title">Browser Tab</h3>
+      <div class="settings-grid branding-grid">
+        <label>
+          Browser Tab Company Name
+          <input type="text" name="browser_tab_name" value="{{ browser_tab_name or 'iLogic Tech' }}" required />
+        </label>
+        <label>
+          Browser Tab Icon
+          <img class="branding-preview" src="{{ branding_url('browser_tab_icon', 'Premier2.png') }}" alt="Current browser tab icon" />
+          <input type="file" name="browser_tab_icon" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon" />
+        </label>
+      </div>
+      <h3 class="branding-section-title">Bill and Customer Copy</h3>
+      <div class="settings-grid branding-grid">
+        <label>
+          Print / Report Logo
+          <img class="branding-preview" src="{{ branding_url('print_logo_path', 'Premier-Logo.png') }}" alt="Current print logo" />
+          <input type="file" name="print_logo_path" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+        </label>
+        <p class="branding-help">Customer copies use the Dashboard Header Logo and Dashboard Company Name above.</p>
+      </div>
+      <div class="settings-actions"><button class="btn primary" type="submit">Save Branding</button></div>
+    </form>
+  </div>
+</section>
+
+<style>
+  .printer-toggle .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .printer-toggle .toggle-help {
+    font-size: 12px;
+    color: #5b5b5b;
+    line-height: 1.3;
+  }
+
+  .printer-softcopy-note {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #5b5b5b;
+  }
+
+  .thank-you-message-label {
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .branding-help {
+    margin: 0;
+    color: #5b5b5b;
+  }
+
+  .branding-section-title {
+    margin: 14px 0 0;
+    font-size: 18px;
+  }
+
+  .branding-grid label {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .branding-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 22px 18px;
+  }
+
+  .branding-grid input[type="file"] {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 0.35rem 0.5rem;
+    overflow: hidden;
+    font-size: 0.9rem;
+  }
+
+  .branding-grid input[type="file"]::file-selector-button {
+    margin-right: 0.5rem;
+    padding: 0.28rem 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .branding-preview {
+    display: block;
+    width: 150px;
+    height: 86px;
+    margin: 0;
+    object-fit: contain;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .branding-preview-wide {
+    width: 150px;
+  }
+
+  @media (max-width: 900px) {
+    .branding-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 620px) {
+    .branding-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .gst-toggle-field .gst-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .gst-toggle-help {
+    font-size: 12px;
+    color: #5b5b5b;
+    line-height: 1.3;
+  }
+</style>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const tabs = document.querySelectorAll(".settings-tabs [data-tab]");
+  const panels = document.querySelectorAll(".settings-card .tab-panel");
+  const initialTab = "{{ active_tab or 'data-settings' }}";
+
+  function setActive(tabName) {
+    tabs.forEach((tab) => {
+      tab.classList.toggle("active", tab.dataset.tab === tabName);
+    });
+    panels.forEach((panel) => {
+      panel.classList.toggle("active", panel.dataset.panel === tabName);
+    });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", function () {
+      setActive(this.dataset.tab);
+    });
+  });
+
+  setActive(initialTab);
+
+  const gstMode = document.getElementById("gst-value-mode");
+  const gstPercent = document.getElementById("default-gst-percent");
+  const gstAmount = document.getElementById("default-gst-amount");
+  const cgstPreview = document.getElementById("cgst-preview");
+  const sgstPreview = document.getElementById("sgst-preview");
+
+  function asNum(value) {
+    const n = parseFloat(value);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function refreshSplitPreview() {
+    if (!gstMode || !cgstPreview || !sgstPreview) return;
+    const mode = gstMode.value === "amount" ? "amount" : "percent";
+    const base = mode === "amount" ? asNum(gstAmount?.value) : asNum(gstPercent?.value);
+    const half = Math.max(0, base / 2);
+    if (mode === "amount") {
+      cgstPreview.value = `₹ ${half.toFixed(2)}`;
+      sgstPreview.value = `₹ ${half.toFixed(2)}`;
+    } else {
+      cgstPreview.value = `${half.toFixed(2)} %`;
+      sgstPreview.value = `${half.toFixed(2)} %`;
+    }
+  }
+
+  [gstMode, gstPercent, gstAmount].forEach((el) => {
+    if (el) {
+      el.addEventListener("input", refreshSplitPreview);
+      el.addEventListener("change", refreshSplitPreview);
+    }
+  });
+  refreshSplitPreview();
+});
+</script>
+{% endblock %}

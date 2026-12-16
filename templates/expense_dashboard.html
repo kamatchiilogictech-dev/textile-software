@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Expense </h1>
+    <!-- <p>Overall expenses and salary records.</p> -->
+  </div>
+  <a href="{{ url_for('expense_add') }}" class="btn primary">+ Add Expense</a>
+</div>
+
+<!-- <section class="card income-card">
+  <div class="income-head">
+    <h3>Income Statement</h3>
+    <div class="income-filter">
+      <select class="filter-input">
+        <option>This Week</option>
+        <option>Today</option>
+        <option>This Month</option>
+        <option>This Year</option>
+      </select>
+      <button class="icon-action" type="button" id="income-close" aria-label="Clear filter">×</button>
+    </div>
+  </div>
+  <div class="income-grid">
+    <button class="income-box" type="button" data-income="advance">
+      <div class="income-title">Advance Collection</div>
+      <div class="income-value">৳ {{ '%.2f'|format(advance_collection|default(0, true)) }}</div>
+      <span class="income-dot">+</span>
+    </button>
+    <div class="income-box">
+      <div class="income-title">Delivery Collection</div>
+      <div class="income-value">৳ {{ '%.2f'|format(delivery_collection|default(0, true)) }}</div>
+    </div>
+    <div class="income-box income-highlight">
+      <div class="income-title">Cash in Drawer <span>(Hand Cash)</span></div>
+      <div class="income-value">৳ {{ '%.2f'|format(cash_in_drawer|default(0, true)) }}</div>
+    </div>
+  </div>
+</section> -->
+
+<div class="table-toolbar">
+  <div class="filter-group">
+    <input class="filter-input" type="text" id="expenseSearchInput" placeholder="Search expense name" />
+  </div>
+</div>
+
+<div class="tabs-bar" role="tablist" aria-label="Expense tabs">
+  <a href="{{ url_for('expense_dashboard', type='all') }}"
+     class="tab-chip {{ 'active' if filter_type == 'all' else '' }}">All</a>
+  <a href="{{ url_for('expense_dashboard', type='expense') }}"
+     class="tab-chip {{ 'active' if filter_type == 'expense' else '' }}">Expense</a>
+  <a href="{{ url_for('expense_dashboard', type='salary') }}"
+     class="tab-chip {{ 'active' if filter_type == 'salary' else '' }}">Salary</a>
+</div>
+
+<!-- TABLE -->
+<section class="card">
+  {% if expenses %}
+  <div class="list-table" id="expenseListTable" style="--list-cols: 1fr 1.6fr 1fr 0.9fr 0.9fr 0.9fr 1.1fr 1.1fr;">
+    <div class="list-row list-head">
+      <div>Expense No</div>
+      <div>Name</div>
+      <div>Amount</div>
+      <div>Staff No</div>
+      <div>Shift</div>
+      <div>Salary</div>
+      <div>Date</div>
+      <div>Actions</div>
+    </div>
+    {% for e in expenses %}
+    <div class="list-row">
+      <div>{{ e.expense_no }}</div>
+      <div><strong>{{ e.expense_name }}</strong></div>
+      <div>₹ {{ e.amount }}</div>
+      <div>{{ e.staff_no or "-" }}</div>
+      <div>{{ e.shift_no or "-" }}</div>
+      <div>{{ e.salary_amount or "-" }}</div>
+      <div>{{ e.created_at|date_only }}</div>
+      <!-- <div class="list-actions">
+        <a class="icon-action" href="{{ url_for('expense_edit', expense_id=e.id) }}" aria-label="View">
+          <i class="bi bi-eye"></i>
+        </a>
+        <a class="icon-action primary" href="{{ url_for('expense_edit', expense_id=e.id) }}" aria-label="Edit">
+          <i class="bi bi-pencil"></i>
+        </a>
+        <form method="post" action="{{ url_for('expense_delete', expense_id=e.id) }}">
+          <button class="icon-action danger" type="submit" aria-label="Delete">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      </div>
+    </div> -->
+    <div class="list-actions action-menu-wrap">
+  <button class="icon-action menu-btn" type="button" aria-label="More actions">
+    <i class="bi bi-three-dots-vertical"></i>
+  </button>
+
+  <div class="menu-pop">
+    <a class="menu-item" href="{{ url_for('expense_edit', expense_id=e.id) }}">
+      <i class="bi bi-eye"></i> View
+    </a>
+
+    <a class="menu-item" href="{{ url_for('expense_edit', expense_id=e.id) }}">
+      <i class="bi bi-pencil"></i> Edit
+    </a>
+
+    <form method="post" action="{{ url_for('expense_delete', expense_id=e.id) }}">
+      <button class="menu-item danger" type="submit">
+        <i class="bi bi-trash"></i> Delete
+      </button>
+    </form>
+  </div>
+</div>
+</div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No records found.</p>
+  {% endif %}
+</section>
+
+<div class="modal-overlay" id="income-modal">
+  <div class="modal-card income-modal">
+    <div class="modal-head">
+      <div class="modal-title">
+        Advance Collection - ৳ {{ '%.2f'|format(advance_collection|default(0, true)) }}
+      </div>
+      <button class="modal-close" type="button" id="income-modal-close">×</button>
+    </div>
+    <div class="table-wrap">
+      <div class="table">
+        <div class="table-row table-head" style="--table-cols: 0.8fr 1.4fr 1fr 1fr 1fr 1fr 1fr;">
+          <div>Order ID</div>
+          <div>Customer Name</div>
+          <div>Delivery Date</div>
+          <div>Status</div>
+          <div>Total Amount</div>
+          <div>Paid Amount</div>
+          <div>Unpaid Amount</div>
+        </div>
+        {% if advance_orders %}
+          {% for row in advance_orders %}
+          <div class="table-row" style="--table-cols: 0.8fr 1.4fr 1fr 1fr 1fr 1fr 1fr;">
+            <div>{{ row.order_id }}</div>
+            <div>{{ row.customer_name }}</div>
+            <div>{{ row.delivery_date or "-" }}</div>
+            <div>{{ row.status }}</div>
+            <div>৳ {{ '%.2f'|format(row.total_amount or 0) }}</div>
+            <div>৳ {{ '%.2f'|format(row.paid_amount or 0) }}</div>
+            <div>৳ {{ '%.2f'|format(row.unpaid_amount or 0) }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="table-row" style="--table-cols: 1fr;">
+            <div class="muted">No advance collection records.</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const searchInput = document.getElementById("expenseSearchInput");
+  const expenseTable = document.getElementById("expenseListTable");
+  const expenseRows = expenseTable
+    ? Array.from(expenseTable.querySelectorAll(".list-row")).filter((row) => !row.classList.contains("list-head"))
+    : [];
+
+  function applyExpenseSearch() {
+    if (!searchInput || !expenseRows.length) return;
+    const query = (searchInput.value || "").trim().toLowerCase();
+    expenseRows.forEach((row) => {
+      const nameCell = row.children[1];
+      const nameText = (nameCell ? nameCell.textContent : "").trim().toLowerCase();
+      const visible = !query || nameText.includes(query);
+      row.style.display = visible ? "" : "none";
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("input", applyExpenseSearch);
+    searchInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        applyExpenseSearch();
+      }
+    });
+  }
+
+  const incomeModal = document.getElementById("income-modal");
+  const incomeOpen = document.querySelector('[data-income="advance"]');
+  const incomeClose = document.getElementById("income-modal-close");
+  const incomeCloseFilter = document.getElementById("income-close");
+
+  if (incomeOpen && incomeModal) {
+    incomeOpen.addEventListener("click", () => {
+      incomeModal.classList.add("open");
+    });
+  }
+
+  if (incomeClose && incomeModal) {
+    incomeClose.addEventListener("click", () => {
+      incomeModal.classList.remove("open");
+    });
+  }
+
+  if (incomeCloseFilter) {
+    incomeCloseFilter.addEventListener("click", () => {
+      const select = incomeCloseFilter.parentElement?.querySelector("select");
+      if (select) select.selectedIndex = 0;
+    });
+  }
+
+  if (incomeModal) {
+    incomeModal.addEventListener("click", (event) => {
+      if (event.target === incomeModal) {
+        incomeModal.classList.remove("open");
+      }
+    });
+  }
+
+  function closeAllMenus() {
+    document.querySelectorAll(".menu-pop.open").forEach((menu) => {
+      menu.classList.remove("open");
+      menu.classList.remove("up");
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+
+    // 🔘 three-dot menu click
+    const menuBtn = event.target.closest(".menu-btn");
+    if (menuBtn) {
+      const wrap = menuBtn.closest(".action-menu-wrap");
+      const menu = wrap?.querySelector(".menu-pop");
+
+      if (menu) {
+        const isOpen = menu.classList.contains("open");
+        closeAllMenus();
+
+        if (!isOpen) {
+          menu.classList.add("open");
+
+          // ⬆️ open upward if near bottom
+          const rect = menu.getBoundingClientRect();
+          const spaceBelow = window.innerHeight - rect.bottom;
+
+          if (spaceBelow < 150) {
+            menu.classList.add("up");
+          }
+        }
+      }
+      return;
+    }
+
+    // ❌ click outside → close all menus
+    closeAllMenus();
+  });
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1 class="tx-title"><i class="bi bi-cart3"></i> {{ p.po_no }}</h1>
+    <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; <a href="{{ url_for('textile.purchase_list') }}">Purchase Orders</a> &rsaquo; {{ p.po_no }}</div>
+  </div>
+  <div class="tx-actions">
+    <button class="btn primary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+    <a class="btn ghost" href="{{ url_for('textile.purchase_new') }}">+ New Purchase</a>
+    <a class="btn ghost" href="{{ url_for('textile.purchase_list') }}">View Orders</a>
+  </div>
+</div>
+<section class="tx-panel">
+  <div class="tx-form-grid">
+    <div><small class="muted">Supplier</small><div><strong>{{ p.supplier_name }}</strong></div></div>
+    <div><small class="muted">Invoice No</small><div><strong>{{ p.po_no }}</strong></div></div>
+    <div><small class="muted">Purchase date</small><div><strong>{{ p.purchase_date|dmy }}</strong></div></div>
+    <div><small class="muted">Status</small><div><span class="tx-pill {{ p.status|slug }}">{{ p.status }}</span></div></div>
+  </div>
+</section>
+<section class="tx-panel">
+  <div class="tx-table-wrap"><table class="tx-table">
+    <thead><tr><th>#</th><th>Product</th><th>Fabric Type</th><th>Color</th><th class="num">Quantity</th><th class="num">Rate (&#8377;)</th><th class="num">Amount (&#8377;)</th></tr></thead>
+    <tbody>{% for it in items %}<tr><td>{{ loop.index }}</td><td><strong>{{ it.product }}</strong></td><td>{{ it.fabric_type or '-' }}</td><td>{{ it.color or '-' }}</td>
+      <td class="num">{{ it.qty|inr(0) if it.qty == it.qty|int else it.qty|inr(2) }} {{ it.uom }}</td><td class="num">{{ it.rate|inr(2) }}</td><td class="num">{{ it.amount|inr(2) }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="6" class="num">Total Amount</td><td class="num">&#8377; {{ p.total_amount|inr(2) }}</td></tr></tfoot>
+  </table></div>
+</section>
+{% endblock %}

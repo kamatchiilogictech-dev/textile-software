@@ -1,0 +1,519 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="dash-shell">
+  <section class="dash-top-filters">
+    <form class="dash-search dash-date-filter" method="get" action="{{ url_for('dashboard') }}">
+      <input type="hidden" name="profit_range" value="{{ profit_range }}"/>
+      <input type="hidden" name="orders_range" value="{{ orders_range }}"/>
+      <i class="bi bi-search search-icon" aria-hidden="true"></i>
+      <input type="text" name="q" placeholder="Search customer id, order id, tailor, name, phone" value="{{ q or '' }}" autocomplete="off" />
+      <input type="date" name="from_date" value="{{ from_date or '' }}" aria-label="From date" />
+      <input type="date" name="to_date" value="{{ to_date or '' }}" aria-label="To date" />
+      <button class="btn ghost dash-search-btn" type="submit">Search</button>
+      <a class="btn ghost" href="{{ url_for('dashboard', profit_range=profit_range, orders_range=orders_range) }}">Clear</a>
+      {% if q %}
+      <div class="dash-search-results">
+        {% if search_orders %}
+          {% for order in search_orders %}
+          <a class="dash-search-row" href="{{ url_for('order_detail', order_id=order.id) }}">
+            <span>{{ order_display_id(order) }}</span>
+            <span>{{ order.name }}</span>
+            <span>{{ order.phone|display_phone(order.order_type) }}</span>
+          </a>
+          {% endfor %}
+          <a class="dash-search-all" href="{{ url_for('orders', q=q) }}">View all results</a>
+        {% else %}
+          <div class="dash-search-empty">No results found.</div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </form>
+    <div class="dash-actions">
+      <div class="notify-wrap" data-count="{{ completed_notifications|length }}">
+        <button type="button" class="notify-btn" id="notifyToggle" aria-expanded="false" aria-controls="notifyPanel">
+          <img src="{{ url_for('static', filename='bell.png') }}" alt="Notifications" />
+          {% if completed_notifications|length > 0 %}
+          <span class="notify-badge">{{ completed_notifications|length }}</span>
+          {% endif %}
+        </button>
+        <div class="notify-panel" id="notifyPanel" role="dialog" aria-label="Notifications">
+          <div class="notify-head">
+            <span>Notifications</span>
+            <span class="notify-count">{{ completed_notifications|length }}</span>
+          </div>
+          <div class="notify-body">
+            {% if completed_notifications %}
+              {% for order in completed_notifications %}
+              <a class="notify-item" href="{{ url_for('order_detail', order_id=order.id) }}">
+                <div>
+                  <strong>{{ order_display_id(order) }} {{ order.name }}</strong>
+                  <div class="muted">
+                    Completed{% if order.completed_at %} &middot; {{ order.completed_at|date_only }}{% endif %}
+                  </div>
+                </div>
+                <span class="notify-pill">Ready</span>
+              </a>
+              {% endfor %}
+            {% else %}
+              <div class="notify-empty">No notifications yet.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="dash-grid">
+    <div class="dash-row cols-5 first-row-icons">
+      <a class="status-card dashboard-card tone-violet kpi-total-orders link-card" href="{{ url_for('orders') }}">
+        <i class="bi bi-receipt kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Total Order</span>
+        </div>
+        <div class="status-value">{{ total_orders_today }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-rose kpi-in-progress link-card" href="{{ url_for('orders', status='In-Progress') }}">
+        <i class="bi bi-scissors kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">In-Progress</span>
+        </div>
+        <div class="status-value">{{ counts.get('In-Progress', 0) }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-cyan kpi-urgent link-card" href="{{ url_for('orders', status='Urgent') }}">
+        <i class="bi bi-exclamation-octagon kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Urgent</span>
+        </div>
+        <div class="status-value">{{ urgent_count }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-sand kpi-completed link-card" href="{{ url_for('orders', status='Completed') }}">
+        <i class="bi bi-check2-square kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Completed</span>
+          <!-- <span class="chip">Balanced</span> -->
+        </div>
+        <div class="status-value">{{ counts.get('Completed', 0) }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-green kpi-delivered link-card" href="{{ url_for('orders', status='Delivered') }}">
+        <i class="bi bi-truck kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Delivered</span>
+          <!-- <span class="chip">Done</span> -->
+        </div>
+        <div class="status-value">{{ counts.get('Delivered', 0) }}</div>
+      </a>
+    </div>
+
+    <div class="dash-row cols-4">
+      <a class="status-card dashboard-card tone-amber kpi-material-purchase link-card" href="{{ url_for('orders', category='Material') }}">
+        <i class="bi bi-cart-plus kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Material Purchase</span>
+          <!-- <span class="chip">Spend</span> -->
+        </div>
+        <div class="status-value">&#8377; {{ '%.2f'|format(spent) }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-indigo kpi-material-sales link-card" href="{{ url_for('orders', category='Material') }}">
+        <i class="bi bi-cart-check kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Material Sales</span>
+        </div>
+        <div class="status-value">&#8377; {{ '%.2f'|format(material_sales) }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-cyan kpi-stock-material link-card" href="{{ url_for('inventory') }}">
+        <i class="bi bi-box-seam kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Stock Material</span>
+        </div>
+        <div class="status-value">{{ stock_units|fmt_qty }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-red kpi-low-stock link-card" href="{{ url_for('inventory') }}">
+        <i class="bi bi-exclamation-triangle kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Low Stock</span>
+          <!-- <span class="chip">Alert</span> -->
+        </div>
+        <div class="status-value">{{ low_stock_count }}</div>
+      </a>
+    </div>
+
+    <div class="dash-row cols-3">
+      <a class="status-card dashboard-card tone-indigo kpi-total-profit link-card" href="{{ url_for('reports') }}">
+        <i class="bi bi-graph-up-arrow kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Total Profit</span>
+          <!-- <span class="chip">₹</span> -->
+        </div>
+        <div class="status-value">&#8377; {{ '%.2f'|format(total_profit) }}</div>
+      </a>
+
+      <a class="status-card dashboard-card tone-red kpi-total-expense link-card" href="{{ url_for('reports', type='expenses') }}">
+        <i class="bi bi-cash-stack kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Total Expense</span>
+          <!-- <span class="chip">₹</span> -->
+        </div>
+        <div class="status-value">&#8377; {{ '%.2f'|format(total_loss) }}</div>
+      </a>
+
+      <div class="status-card dashboard-card tone-lime kpi-total-revenue">
+        <i class="bi bi-currency-rupee kpi-hero" aria-hidden="true"></i>
+        <div class="status-top">
+          <span class="status-title">Total Revenue</span>
+          <!-- <span class="chip">₹</span> -->
+        </div>
+        <div class="status-value">&#8377; {{ '%.2f'|format(revenue) }}</div>
+      </div>
+    </div>
+  </section>
+  <section class="dash-bottom">
+    <div class="dash-row">
+      <div class="card stat-chart-card">
+        <div class="card-header">
+          <h3 class="single-line-title">Total Profit &amp; Expense</h3>
+          <form method="get" class="chart-filter" id="profitChartFilter">
+            {% if q %}<input type="hidden" name="q" value="{{ q }}"/>{% endif %}
+            {% if from_date %}<input type="hidden" name="from_date" value="{{ from_date }}"/>{% endif %}
+            {% if to_date %}<input type="hidden" name="to_date" value="{{ to_date }}"/>{% endif %}
+            <input type="hidden" name="orders_range" value="{{ orders_range }}"/>
+            <div class="chart-select-wrap">
+              <i class="bi bi-calendar-event chart-select-icon" aria-hidden="true"></i>
+              <select name="profit_range" id="profitRangeSelect">
+                <option value="today" {% if profit_range == 'today' %}selected{% endif %}>Today</option>
+                <option value="yesterday" {% if profit_range == 'yesterday' %}selected{% endif %}>Yesterday</option>
+                <option value="week" {% if profit_range == 'week' %}selected{% endif %}>Last week</option>
+                <option value="6month" {% if profit_range == '6month' %}selected{% endif %}>Last 6 months</option>
+                <option value="1year" {% if profit_range == '1year' %}selected{% endif %}>1 year</option>
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="stat-chart">
+          <canvas id="profitChart" height="220" aria-label="Profit and Expense chart"></canvas>
+        </div>
+      </div>
+
+      <div class="card stat-chart-card">
+        <div class="card-header">
+          <h3>Activity Report</h3>
+          <form method="get" class="chart-filter" id="ordersChartFilter">
+            {% if q %}<input type="hidden" name="q" value="{{ q }}"/>{% endif %}
+            {% if from_date %}<input type="hidden" name="from_date" value="{{ from_date }}"/>{% endif %}
+            {% if to_date %}<input type="hidden" name="to_date" value="{{ to_date }}"/>{% endif %}
+            <input type="hidden" name="profit_range" value="{{ profit_range }}"/>
+            <div class="chart-select-wrap">
+              <i class="bi bi-calendar-event chart-select-icon" aria-hidden="true"></i>
+              <select name="orders_range" id="ordersRangeSelect">
+                <option value="today" {% if orders_range == 'today' %}selected{% endif %}>Today</option>
+                <option value="yesterday" {% if orders_range == 'yesterday' %}selected{% endif %}>Yesterday</option>
+                <option value="week" {% if orders_range == 'week' %}selected{% endif %}>Last week</option>
+                <option value="6month" {% if orders_range == '6month' %}selected{% endif %}>Last 6 months</option>
+                <option value="1year" {% if orders_range == '1year' %}selected{% endif %}>1 year</option>
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="stat-chart">
+          <canvas id="ordersChart" height="220" aria-label="Tailor vertical bar chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-row">
+      <div class="card stat-chart-card">
+        <div class="card-header">
+          <h3>Inventory Stock</h3>
+          <form method="get" class="chart-filter" id="inventoryChartFilter">
+            {% if q %}<input type="hidden" name="q" value="{{ q }}"/>{% endif %}
+            {% if from_date %}<input type="hidden" name="from_date" value="{{ from_date }}"/>{% endif %}
+            {% if to_date %}<input type="hidden" name="to_date" value="{{ to_date }}"/>{% endif %}
+            <input type="hidden" name="profit_range" value="{{ profit_range }}"/>
+            <input type="hidden" name="orders_range" value="{{ orders_range }}"/>
+            <div class="chart-select-wrap">
+              <i class="bi bi-tags chart-select-icon" aria-hidden="true"></i>
+              <select name="inventory_category" id="inventoryCategorySelect" aria-label="Filter inventory by category">
+                <option value="">All categories</option>
+                {% for category in inventory_categories %}
+                <option value="{{ category.id }}" {% if inventory_category == (category.id|string) %}selected{% endif %}>
+                  {{ category.name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="stat-chart">
+          <canvas id="inventoryChart" height="220" aria-label="Inventory stock chart"></canvas>
+        </div>
+      </div>
+
+      <div class="card recent-card">
+        <div class="card-header">
+          <h3>Recent Orders</h3>
+          <span class="pill">Top</span>
+        </div>
+        <div class="recent-orders">
+          {% if recent_orders %}
+            {% for order in recent_orders %}
+            <div class="recent-order-row">
+              <div>
+                <strong>{{ order_display_id(order) }} {{ order.name }}</strong>
+                <div class="muted">{{ order.phone|display_phone(order.order_type) }} · {{ order.created_at|datetime_display }}</div>
+              </div>
+              <a class="link" href="{{ url_for('order_detail', order_id=order.id) }}">Open</a>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="muted">No recent orders.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.addEventListener("load", function () {
+    const profitCtx = document.getElementById("profitChart");
+    const ordersCtx = document.getElementById("ordersChart");
+    const inventoryCtx = document.getElementById("inventoryChart");
+    if (!profitCtx || !ordersCtx || !inventoryCtx || !window.Chart) return;
+
+    const profitLabels = {{ profit_labels | tojson }};
+    const profitValues = {{ profit_values | tojson }};
+    const lossValues = {{ loss_values | tojson }};
+    const profitChart = new Chart(profitCtx, {
+      type: "line",
+      data: {
+        labels: profitLabels,
+        datasets: [
+          {
+            label: "Profit",
+            data: profitValues,
+            borderColor: "rgba(46, 204, 113, 1)",
+            backgroundColor: "rgba(46, 204, 113, 0.2)",
+            tension: 0.35,
+            fill: false,
+            pointRadius: 3
+          },
+          {
+            label: "Expense",
+            data: lossValues,
+            borderColor: "rgba(231, 76, 60, 1)",
+            backgroundColor: "rgba(231, 76, 60, 0.2)",
+            tension: 0.35,
+            fill: false,
+            pointRadius: 3
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: { beginAtZero: true }
+        },
+        plugins: { legend: { position: "bottom" } }
+      }
+    });
+
+    const stitchingSeries = {{ orders_stitching_series | tojson }};
+    const stitchPalette = ["#0ea5e9", "#22c55e", "#f59e0b", "#a855f7", "#ef4444", "#14b8a6", "#6366f1", "#f97316"];
+    const toOrdersChartData = (series) => {
+      const labels = (series || []).map((item) => item.label);
+      const values = (series || []).map((item) =>
+        (item.data || []).reduce((sum, val) => sum + Number(val || 0), 0)
+      );
+      const colors = labels.map((_, idx) => stitchPalette[idx % stitchPalette.length]);
+      return { labels, values, colors };
+    };
+    const initialOrdersData = toOrdersChartData(stitchingSeries);
+    const ordersChart = new Chart(ordersCtx, {
+      type: "bar",
+      data: {
+        labels: initialOrdersData.labels,
+        datasets: [{
+          label: "Stitched count",
+          data: initialOrdersData.values,
+          backgroundColor: initialOrdersData.colors,
+          borderColor: initialOrdersData.colors,
+          borderWidth: 1,
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            grid: { display: false }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              precision: 0,
+              stepSize: 1
+            },
+            grid: { display: false }
+          }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                const value = Number(ctx.raw || 0);
+                return `${ctx.label}: ${value}`;
+              }
+            }
+          }
+        },
+      }
+    });
+
+    const inventoryLabels = {{ inventory_labels | tojson }};
+    const inventoryValues = {{ inventory_values | tojson }};
+    const inventoryByCategory = {{ inventory_by_category | tojson }};
+    const inventoryColorMap = {
+      cotton: "#8b5cf6",
+      silk: "#ec4899",
+      lather: "#22c55e",
+      polyster: "#8b5a2b",
+      polyester: "#8b5a2b",
+      "hydrogen bomb": "#ef4444"
+    };
+    const inventoryDefaultColor = "#3b82f6";
+    const getInventoryBarColors = (labels) => labels.map((label) => {
+      const key = String(label || "").trim().toLowerCase();
+      return inventoryColorMap[key] || inventoryDefaultColor;
+    });
+    const inventoryChart = new Chart(inventoryCtx, {
+      type: "bar",
+      data: {
+        labels: inventoryLabels,
+        datasets: [{
+          label: "Qty",
+          data: inventoryValues,
+          backgroundColor: getInventoryBarColors(inventoryLabels)
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        scales: {
+          y: { beginAtZero: true }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    const profitRangeSelect = document.getElementById("profitRangeSelect");
+    const ordersRangeSelect = document.getElementById("ordersRangeSelect");
+    const inventoryCategorySelect = document.getElementById("inventoryCategorySelect");
+    let chartReqId = 0;
+    const refreshCharts = async () => {
+      if (!profitRangeSelect || !ordersRangeSelect) return;
+      const reqId = ++chartReqId;
+      try {
+        const params = new URLSearchParams({
+          profit_range: profitRangeSelect.value || "today",
+          orders_range: ordersRangeSelect.value || "today",
+        });
+        const response = await fetch(`{{ url_for('dashboard_chart_data') }}?${params.toString()}`, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!response.ok || reqId !== chartReqId) return;
+        const payload = await response.json();
+        if (payload.profit) {
+          profitChart.data.labels = payload.profit.labels || [];
+          profitChart.data.datasets[0].data = payload.profit.values || [];
+          profitChart.data.datasets[1].data = payload.profit.loss || [];
+          profitChart.update();
+        }
+        if (payload.orders) {
+          const nextOrders = toOrdersChartData(payload.orders.series || []);
+          ordersChart.data.labels = nextOrders.labels;
+          ordersChart.data.datasets[0].data = nextOrders.values;
+          ordersChart.data.datasets[0].backgroundColor = nextOrders.colors;
+          ordersChart.data.datasets[0].borderColor = nextOrders.colors;
+          ordersChart.update();
+        }
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set("profit_range", profitRangeSelect.value || "today");
+        nextUrl.searchParams.set("orders_range", ordersRangeSelect.value || "today");
+        window.history.replaceState({}, "", nextUrl.toString());
+      } catch (error) {
+        console.error("Dashboard chart refresh failed", error);
+      }
+    };
+    if (profitRangeSelect) {
+      profitRangeSelect.addEventListener("change", () => { refreshCharts(); });
+    }
+    if (ordersRangeSelect) {
+      ordersRangeSelect.addEventListener("change", () => { refreshCharts(); });
+    }
+    if (inventoryCategorySelect) {
+      inventoryCategorySelect.addEventListener("change", () => {
+        const selectedKey = inventoryCategorySelect.value || "";
+        const selectedRows = inventoryByCategory[selectedKey] || [];
+        const nextLabels = selectedRows.map((row) => row.name || "");
+        const nextValues = selectedRows.map((row) => Number(row.qty || 0));
+
+        inventoryChart.data.labels = nextLabels;
+        inventoryChart.data.datasets[0].data = nextValues;
+        inventoryChart.data.datasets[0].backgroundColor = getInventoryBarColors(nextLabels);
+        inventoryChart.update();
+      });
+    }
+    document.querySelectorAll(".chart-filter").forEach((form) => {
+      form.addEventListener("submit", (event) => event.preventDefault());
+    });
+
+    const wrap = document.querySelector(".notify-wrap");
+    if (!wrap) return;
+    const btn = wrap.querySelector("#notifyToggle");
+    const panel = wrap.querySelector("#notifyPanel");
+    if (!btn || !panel) return;
+
+    const closePanel = () => {
+      panel.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    };
+
+    const openPanel = () => {
+      panel.classList.add("open");
+      btn.setAttribute("aria-expanded", "true");
+    };
+
+    btn.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (panel.classList.contains("open")) {
+        closePanel();
+      } else {
+        openPanel();
+      }
+    });
+
+    wrap.addEventListener("mouseenter", openPanel);
+    wrap.addEventListener("mouseleave", closePanel);
+
+    document.addEventListener("click", (event) => {
+      if (!wrap.contains(event.target)) closePanel();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closePanel();
+    });
+  });
+</script>
+{% endblock %}
