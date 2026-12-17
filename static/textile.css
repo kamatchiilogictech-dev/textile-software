@@ -127,3 +127,68 @@
   .app-shell { display: block !important; } .main-content { margin: 0 !important; }
   body { background: #fff !important; } .tx-panel { box-shadow: none; border-color: #ccc; }
 }
+
+/* Textile dashboard: bright cards and calm blue accents */
+.tx-banner {
+  min-height: 148px;
+  padding: 1.8rem 2rem;
+  color: var(--ink);
+  background: linear-gradient(115deg, #e2f1ff 0%, #f5faff 58%, #ffffff 100%);
+  border: 1px solid #d5e8f8;
+  box-shadow: 0 12px 30px rgba(37, 91, 137, 0.08);
+}
+
+.tx-banner h2 {
+  color: #35536e;
+}
+
+.tx-banner h2 b {
+  color: #1d5f9e;
+}
+
+.tx-banner p {
+  color: #58748e;
+  opacity: 1;
+}
+
+.tx-banner .tx-rolls {
+  color: #4a91cd;
+  opacity: 0.14;
+}
+
+.tx-panel,
+.tx-kpi {
+  border-color: #dce8f3;
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(37, 91, 137, 0.06);
+}
+
+.tx-kpi > i,
+.tx-panel > h3 i,
+.tx-quick a i {
+  color: #3284c7;
+}
+
+.tx-table tr:hover td {
+  background: #f5faff;
+}
+
+.tx-table tfoot td {
+  background: #f4f9ff;
+}
+
+.tx-quick a {
+  background: #f1f8ff;
+  border-color: #d7e8f7;
+  color: #244766;
+}
+
+.tx-quick a:hover {
+  background: #2879c7;
+  border-color: #2879c7;
+  color: #fff;
+}
+
+.tx-stage {
+  background: linear-gradient(180deg, #f8fbff, #eaf4fd);
+}

@@ -2,10 +2,10 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Edit expense</h1>
+    <h1>Edit expense - {{ "Textile Manufacturing" if expense_workspace == "textile" else "Textile Showroom" }}</h1>
     <p>Update expense or salary entry.</p>
   </div>
-  <a class="btn ghost js-back-button" href="{{ url_for('expense_dashboard') }}" data-fallback="{{ url_for('expense_dashboard') }}">Back</a>
+  <a class="btn ghost js-back-button" href="{{ url_for('expense_dashboard', workspace=expense_workspace) }}" data-fallback="{{ url_for('expense_dashboard', workspace=expense_workspace) }}">Back</a>
 </div>
 
 <section class="card">
@@ -59,7 +59,7 @@
 
     <div class="actions">
       <button class="btn primary" type="submit">Save changes</button>
-      <a class="btn ghost" href="{{ url_for('expense_dashboard') }}">Cancel</a>
+      <a class="btn ghost" href="{{ url_for('expense_dashboard', workspace=expense_workspace) }}">Cancel</a>
     </div>
   </form>
 </section>
@@ -87,7 +87,7 @@ document.addEventListener("DOMContentLoaded", function () {
       box.style.display = "none";
       return;
     }
-    fetch(`/api/staff/${staffCode}`)
+    fetch(`/api/staff/${staffCode}?workspace={{ expense_workspace }}`)
       .then((res) => res.json())
       .then((data) => {
         nameView.value = data.name || "";

@@ -33,7 +33,7 @@
       <div class="tx-donut"><canvas id="txStockChart"></canvas>
         <div class="mid"><b>{{ in_stock_pct }}%</b><span>In Stock</span></div></div>
       <ul class="tx-legend">
-        {% set colors = ['#8f1f29', '#2a211e', '#c9606b', '#d9b3b6', '#7a6a62', '#b8893f'] %}
+        {% set colors = ['#2879c7', '#48a4d8', '#73c2df', '#8ca9e6', '#576fbd', '#42a995'] %}
         {% for s in stock %}<li><i style="background: {{ colors[loop.index0 % colors|length] }}"></i>{{ s.name }}<em>{{ s.pct }}%</em></li>{% endfor %}
       </ul>
     </div>
@@ -67,8 +67,8 @@
       <a href="{{ url_for('textile.sales_new') }}"><i class="bi bi-cart-plus"></i>Add Order</a>
       <a href="{{ url_for('textile.master_new', kind='fabrics') }}"><i class="bi bi-box"></i>Add Product</a>
       <a href="{{ url_for('textile.purchase_new') }}"><i class="bi bi-bag-plus"></i>Add Purchase</a>
-      <a href="{{ url_for('reports') }}"><i class="bi bi-bar-chart"></i>Generate Report</a>
-      <a href="{{ url_for('tailors') }}"><i class="bi bi-people"></i>Manage Users</a>
+      <a href="{{ url_for('reports', workspace='textile') }}"><i class="bi bi-bar-chart"></i>Generate Report</a>
+      <a href="{{ url_for('tailors', workspace='textile') }}"><i class="bi bi-people"></i>Employees</a>
       <a href="{{ url_for('settings') }}"><i class="bi bi-gear"></i>Settings</a>
     </div>
   </div>
@@ -84,8 +84,8 @@
     if (c1) new Chart(c1, {
       type: "bar",
       data: { labels: {{ labels|tojson }}, datasets: [
-        { label: "This Month", data: {{ this_m|tojson }}, backgroundColor: "#8f1f29", borderRadius: 6 },
-        { label: "Last Month", data: {{ last_m|tojson }}, backgroundColor: "#d9a5a9", borderRadius: 6 } ] },
+        { label: "This Month", data: {{ this_m|tojson }}, backgroundColor: "#2879c7", borderRadius: 6 },
+        { label: "Last Month", data: {{ last_m|tojson }}, backgroundColor: "#9bc8ee", borderRadius: 6 } ] },
       options: { responsive: true, maintainAspectRatio: false,
         plugins: { legend: { position: "top", align: "end" }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + inr(c.parsed.y); } } } },
         scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return v >= 100000 ? (v / 100000) + "L" : v >= 1000 ? (v / 1000) + "K" : v; } } } } }
@@ -94,7 +94,7 @@
     if (c2) new Chart(c2, {
       type: "doughnut",
       data: { labels: {{ stock|map(attribute='name')|list|tojson }}, datasets: [{ data: {{ stock|map(attribute='qty')|list|tojson }},
-        backgroundColor: ["#8f1f29", "#2a211e", "#c9606b", "#d9b3b6", "#7a6a62", "#b8893f"], borderWidth: 2 }] },
+        backgroundColor: ["#2879c7", "#48a4d8", "#73c2df", "#8ca9e6", "#576fbd", "#42a995"], borderWidth: 2 }] },
       options: { cutout: "68%", plugins: { legend: { display: false } } }
     });
   })();
