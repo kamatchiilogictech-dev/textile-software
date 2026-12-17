@@ -162,7 +162,8 @@ _db_ready = False
 @app.context_processor
 def inject_static_version():
     try:
-        stamp = str(int(os.path.getmtime(os.path.join(APP_DIR, "static", "app.js"))))
+        assets = ("app.js", "style.css", "textile.css")
+        stamp = str(int(max(os.path.getmtime(os.path.join(APP_DIR, "static", asset)) for asset in assets)))
     except Exception:
         stamp = "1"
     return {"static_version": stamp}
@@ -1782,7 +1783,8 @@ def init_db():
             expense_no NVARCHAR(100) UNIQUE,
             expense_name NVARCHAR(255) NOT NULL,
             amount DECIMAL(10,2) NOT NULL,
-            created_at DATETIME2 NOT NULL
+            created_at DATETIME2 NOT NULL,
+            workspace NVARCHAR(20) NOT NULL CONSTRAINT DF_expenses_workspace DEFAULT 'showroom'
         )
     {end()}
     """)
@@ -1924,7 +1926,11 @@ def init_db():
             role NVARCHAR(100) NOT NULL,
             phone NVARCHAR(50) NOT NULL,
             status NVARCHAR(50) NOT NULL,
-            team NVARCHAR(100)
+            team NVARCHAR(100),
+            workspace NVARCHAR(20) NOT NULL CONSTRAINT DF_tailors_workspace DEFAULT 'showroom',
+            staff_type NVARCHAR(20) NOT NULL CONSTRAINT DF_tailors_staff_type DEFAULT 'Full Time',
+            initial_salary DECIMAL(12,2) NOT NULL CONSTRAINT DF_tailors_initial_salary DEFAULT (0),
+            joining_date DATE NULL
         )
     {end()}
     """)
@@ -2151,6 +2157,45 @@ def init_db():
     IF COL_LENGTH('customers', 'customer_code') IS NULL
     BEGIN
         ALTER TABLE customers ADD customer_code NVARCHAR(20) NULL
+    END
+    """)
+
+    create("""
+    IF COL_LENGTH('tailors', 'workspace') IS NULL
+    BEGIN
+        ALTER TABLE tailors ADD workspace NVARCHAR(20) NOT NULL
+            CONSTRAINT DF_tailors_workspace DEFAULT 'showroom'
+    END
+    """)
+
+    create("""
+    IF COL_LENGTH('tailors', 'staff_type') IS NULL
+    BEGIN
+        ALTER TABLE tailors ADD staff_type NVARCHAR(20) NOT NULL
+            CONSTRAINT DF_tailors_staff_type DEFAULT 'Full Time'
+    END
+    """)
+
+    create("""
+    IF COL_LENGTH('tailors', 'initial_salary') IS NULL
+    BEGIN
+        ALTER TABLE tailors ADD initial_salary DECIMAL(12,2) NOT NULL
+            CONSTRAINT DF_tailors_initial_salary DEFAULT (0)
+    END
+    """)
+
+    create("""
+    IF COL_LENGTH('tailors', 'joining_date') IS NULL
+    BEGIN
+        ALTER TABLE tailors ADD joining_date DATE NULL
+    END
+    """)
+
+    create("""
+    IF COL_LENGTH('expenses', 'workspace') IS NULL
+    BEGIN
+        ALTER TABLE expenses ADD workspace NVARCHAR(20) NOT NULL
+            CONSTRAINT DF_expenses_workspace DEFAULT 'showroom'
     END
     """)
 
@@ -2609,8 +2654,27 @@ def login():
         password = request.form.get("password") or ""
         next_url = (request.form.get("next") or url_for("dashboard")).strip() or url_for("dashboard")
         if username == login_username and password == login_password:
+            session.clear()
             session["is_authenticated"] = True
             session["username"] = login_username
+            session["is_super_admin"] = True
+            session["workspace_mode"] = "both"
+            if (
+                not next_url.startswith("/")
+                or next_url.startswith("//")
+                or next_url == url_for("login")
+            ):
+                next_url = url_for("dashboard")
+            return redirect(next_url)
+        access_user = access_control.authenticate_user(username, password)
+        if access_user:
+            session.clear()
+            session["is_authenticated"] = True
+            session["username"] = access_user["username"]
+            session["access_user_id"] = access_user["id"]
+            session["is_super_admin"] = False
+            user_workspaces = access_user["workspaces"]
+            session["workspace_mode"] = "both" if len(user_workspaces) > 1 else (user_workspaces[0] if user_workspaces else "showroom")
             if (
                 not next_url.startswith("/")
                 or next_url.startswith("//")
@@ -6004,7 +6068,13 @@ def home():
 
 @app.route("/dashboard")
 def dashboard():
-    return redirect(url_for("textile.dashboard"))  # Textile dashboard replaces the Tailor one
+    requested_workspace = request.args.get("workspace")
+    if requested_workspace in {"textile", "showroom", "both"}:
+        session["workspace_mode"] = requested_workspace
+    if not session.get("is_super_admin") and session.get("workspace_mode") == "textile":
+        return redirect(url_for("textile.dashboard"))
+    if session.get("is_super_admin") and session.get("workspace_mode", "both") != "showroom":
+        return redirect(url_for("textile.dashboard"))
     q = request.args.get("q", "").strip()
     profit_range = request.args.get("profit_range", "today").strip().lower()
     orders_range = request.args.get("orders_range", "today").strip().lower()
@@ -6294,7 +6364,9 @@ def dashboard():
         """
     ).fetchall()
 
-    tailors = conn.execute("SELECT * FROM tailors ORDER BY team, name").fetchall()
+    tailors = conn.execute(
+        "SELECT * FROM tailors WHERE workspace = 'showroom' ORDER BY team, name"
+    ).fetchall()
 
     if date_filter_active:
         tailoring_sales = conn.execute(
@@ -6321,7 +6393,8 @@ def dashboard():
             """
             SELECT COALESCE(SUM(amount), 0) AS total
             FROM expenses
-            WHERE date(created_at) BETWEEN ? AND ?
+            WHERE workspace = 'showroom'
+              AND date(created_at) BETWEEN ? AND ?
             """,
             (from_date, to_date),
         ).fetchone()
@@ -6341,10 +6414,16 @@ def dashboard():
             """
         ).fetchone()
         total_expense = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses"
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses "
+            "WHERE workspace = 'showroom'"
         ).fetchone()
     total_salary = conn.execute(
-        "SELECT COALESCE(SUM(salary_amount), 0) AS total FROM salaries"
+        """
+        SELECT COALESCE(SUM(s.salary_amount), 0) AS total
+        FROM salaries s
+        JOIN expenses e ON e.id = s.expense_id
+        WHERE e.workspace = 'showroom'
+        """
     ).fetchone()
     if date_filter_active:
         spent = conn.execute(
@@ -6456,12 +6535,29 @@ def dashboard():
             return "%Y-%m"
         return "%Y-%m-%d"
 
-    def sum_map(table: str, date_col: str, amount_col: str, start_date: str, end_date: str, fmt: str):
+    def sum_map(
+        table: str,
+        date_col: str,
+        amount_col: str,
+        start_date: str,
+        end_date: str,
+        fmt: str,
+        workspace: str | None = None,
+    ):
+        workspace_filter = ""
+        if workspace == "showroom" and table == "expenses":
+            workspace_filter = " AND workspace = 'showroom'"
+        elif workspace == "showroom" and table == "salaries":
+            workspace_filter = (
+                " AND expense_id IN "
+                "(SELECT id FROM expenses WHERE workspace = 'showroom')"
+            )
         rows = conn.execute(
             f"""
             SELECT strftime('{fmt}', {date_col}) AS bucket, COALESCE(SUM({amount_col}), 0) AS total
             FROM {table}
             WHERE date({date_col}) BETWEEN ? AND ?
+            {workspace_filter}
             GROUP BY strftime('{fmt}', {date_col})
             """,
             (start_date, end_date),
@@ -6485,8 +6581,12 @@ def dashboard():
     profit_key, profit_start, profit_end, profit_bucket, profit_keys, profit_labels = build_range_config(profit_range)
     profit_fmt = bucket_format(profit_bucket)
     profit_orders_map = orders_profit_map(profit_start.isoformat(), profit_end.isoformat(), profit_fmt)
-    expense_map = sum_map("expenses", "created_at", "amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt)
-    salary_map = sum_map("salaries", "created_at", "salary_amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt)
+    expense_map = sum_map(
+        "expenses", "created_at", "amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt, "showroom"
+    )
+    salary_map = sum_map(
+        "salaries", "created_at", "salary_amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt, "showroom"
+    )
     purchase_map = sum_map(
         "vendor_purchase_orders",
         "purchased_at",
@@ -6759,24 +6859,33 @@ def dashboard():
             """
             SELECT COALESCE(SUM(amount), 0) AS total
             FROM expenses
-            WHERE date(created_at) BETWEEN ? AND ?
+            WHERE workspace = 'showroom'
+              AND date(created_at) BETWEEN ? AND ?
             """,
             (from_date, to_date),
         ).fetchone()["total"]
         salary_expenses = conn.execute(
             """
             SELECT COALESCE(SUM(salary_amount), 0) AS total
-            FROM salaries
-            WHERE date(created_at) BETWEEN ? AND ?
+            FROM salaries s
+            JOIN expenses e ON e.id = s.expense_id
+            WHERE e.workspace = 'showroom'
+              AND date(s.created_at) BETWEEN ? AND ?
             """,
             (from_date, to_date),
         ).fetchone()["total"]
     else:
         misc_expenses = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses"
+            "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses "
+            "WHERE workspace = 'showroom'"
         ).fetchone()["total"]
         salary_expenses = conn.execute(
-            "SELECT COALESCE(SUM(salary_amount), 0) AS total FROM salaries"
+            """
+            SELECT COALESCE(SUM(s.salary_amount), 0) AS total
+            FROM salaries s
+            JOIN expenses e ON e.id = s.expense_id
+            WHERE e.workspace = 'showroom'
+            """
         ).fetchone()["total"]
     total_expenses = float(misc_expenses or 0) + float(salary_expenses or 0)
 
@@ -6906,12 +7015,29 @@ def dashboard_chart_data():
             return "%Y-%m"
         return "%Y-%m-%d"
 
-    def sum_map(table: str, date_col: str, amount_col: str, start_date: str, end_date: str, fmt: str):
+    def sum_map(
+        table: str,
+        date_col: str,
+        amount_col: str,
+        start_date: str,
+        end_date: str,
+        fmt: str,
+        workspace: str | None = None,
+    ):
+        workspace_filter = ""
+        if workspace == "showroom" and table == "expenses":
+            workspace_filter = " AND workspace = 'showroom'"
+        elif workspace == "showroom" and table == "salaries":
+            workspace_filter = (
+                " AND expense_id IN "
+                "(SELECT id FROM expenses WHERE workspace = 'showroom')"
+            )
         rows = conn.execute(
             f"""
             SELECT strftime('{fmt}', {date_col}) AS bucket, COALESCE(SUM({amount_col}), 0) AS total
             FROM {table}
             WHERE date({date_col}) BETWEEN ? AND ?
+            {workspace_filter}
             GROUP BY strftime('{fmt}', {date_col})
             """,
             (start_date, end_date),
@@ -6935,8 +7061,12 @@ def dashboard_chart_data():
     profit_key, profit_start, profit_end, profit_bucket, profit_keys, profit_labels = build_range_config(profit_range)
     profit_fmt = bucket_format(profit_bucket)
     profit_orders_map = orders_profit_map(profit_start.isoformat(), profit_end.isoformat(), profit_fmt)
-    expense_map = sum_map("expenses", "created_at", "amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt)
-    salary_map = sum_map("salaries", "created_at", "salary_amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt)
+    expense_map = sum_map(
+        "expenses", "created_at", "amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt, "showroom"
+    )
+    salary_map = sum_map(
+        "salaries", "created_at", "salary_amount", profit_start.isoformat(), profit_end.isoformat(), profit_fmt, "showroom"
+    )
     purchase_map = sum_map(
         "vendor_purchase_orders",
         "purchased_at",
@@ -7650,6 +7780,7 @@ def generate_vendor_report_80mm(from_date, to_date):
     return redirect(url_for("static", filename=f"reports/vendor_report_{ts}.pdf"))
 
 def generate_expenses_report_80mm(from_date, to_date):
+    workspace = selected_workspace()
     # expand date range to full day
     from_dt = from_date + " 00:00:00"
     to_dt = to_date + " 23:59:59"
@@ -7661,10 +7792,10 @@ def generate_expenses_report_80mm(from_date, to_date):
         """
         SELECT expense_name, amount, created_at
         FROM expenses
-        WHERE created_at BETWEEN ? AND ?
+        WHERE workspace = ? AND created_at BETWEEN ? AND ?
         ORDER BY created_at
         """,
-        (from_dt, to_dt),
+        (workspace, from_dt, to_dt),
     ).fetchall()
     conn.close()
 
@@ -7730,6 +7861,7 @@ def generate_expenses_report_80mm(from_date, to_date):
 
 @app.route("/reports", methods=["GET", "POST"])
 def reports():
+    workspace = selected_workspace()
     preview_data = None
     form_data = {}
     selected_range = ""
@@ -7750,8 +7882,10 @@ def reports():
         """
         SELECT expense_no, expense_name, amount, created_at
         FROM expenses
+        WHERE workspace = ?
         ORDER BY created_at DESC
-        """
+        """,
+        (workspace,),
     ).fetchall()
     orders_list = conn.execute(
         """
@@ -7798,8 +7932,8 @@ def reports():
             cur.execute("""
                 SELECT created_at, expense_name, amount
                 FROM expenses
-                WHERE date(created_at) BETWEEN ? AND ?
-            """, (from_date, to_date))
+                WHERE workspace = ? AND date(created_at) BETWEEN ? AND ?
+            """, (workspace, from_date, to_date))
 
         elif report_type == "orders":
             query = """
@@ -7875,6 +8009,7 @@ def reports():
         orders_list=orders_list,
         vendors_list=vendors_list,
         report_files=report_files[:30],
+        expense_workspace=workspace,
     )
 
 @app.route("/reports/import_pdf", methods=["POST"])
@@ -7914,6 +8049,7 @@ def report_generate():
 
 @app.route("/reports/export_excel", methods=["POST"])
 def reports_export_excel():
+    workspace = selected_workspace()
     rtype = (request.form.get("type") or "orders").strip().lower()
     from_date = request.form.get("from_date")
     to_date = request.form.get("to_date")
@@ -7961,10 +8097,10 @@ def reports_export_excel():
             """
             SELECT expense_no, expense_name, amount, created_at
             FROM expenses
-            WHERE date(created_at) BETWEEN ? AND ?
+            WHERE workspace = ? AND date(created_at) BETWEEN ? AND ?
             ORDER BY created_at DESC
             """,
-            (from_date, to_date),
+            (workspace, from_date, to_date),
         ).fetchall()
         writer.writerow(["No", "Expense", "Amount", "Date"])
         for row in rows:
@@ -8021,15 +8157,16 @@ def reports_export_excel():
     return response
 
 def generate_expenses_report_80mm(from_date, to_date):
+    workspace = selected_workspace()
     conn = get_db()
     rows = conn.execute(
         """
         SELECT expense_name, amount, created_at
         FROM expenses
-        WHERE date(created_at) BETWEEN ? AND ?
+        WHERE workspace = ? AND date(created_at) BETWEEN ? AND ?
         ORDER BY created_at
         """,
-        (from_date, to_date),
+        (workspace, from_date, to_date),
     ).fetchall()
     conn.close()
 
@@ -8730,7 +8867,9 @@ def orders():
         else:
             row["latest_order_no_display"] = "-"
     conn = get_db()
-    tailor_rows = conn.execute("SELECT id, name FROM tailors").fetchall()
+    tailor_rows = conn.execute(
+        "SELECT id, name FROM tailors WHERE workspace = 'showroom'"
+    ).fetchall()
     conn.close()
     tailor_map = {row["name"]: row["id"] for row in tailor_rows}
     return render_template(
@@ -10019,7 +10158,9 @@ def orders_download():
 def order_new():
     conn = get_db()
     reseed_identity_if_empty(conn, "customers", seed=0)
-    tailors = conn.execute("SELECT * FROM tailors ORDER BY team, name").fetchall()
+    tailors = conn.execute(
+        "SELECT * FROM tailors WHERE workspace = 'showroom' ORDER BY team, name"
+    ).fetchall()
     categories = conn.execute(
         "SELECT * FROM categories ORDER BY sort_order, name"
     ).fetchall()
@@ -11870,14 +12011,22 @@ def order_new_material():
 @app.route("/expense")
 def expense_dashboard():
     filter_type = request.args.get("type", "all")  # all | expense | salary
+    workspace = selected_workspace()
     conn = get_db()
 
     total_expense = conn.execute(
-        "SELECT COALESCE(SUM(amount), 0) FROM expenses"
+        "SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE workspace = ?",
+        (workspace,),
     ).fetchone()[0]
 
     total_salary = conn.execute(
-        "SELECT COALESCE(SUM(salary_amount), 0) FROM salaries"
+        """
+        SELECT COALESCE(SUM(s.salary_amount), 0)
+        FROM salaries s
+        JOIN expenses e ON e.id = s.expense_id
+        WHERE e.workspace = ?
+        """,
+        (workspace,),
     ).fetchone()[0]
 
     base_query = """
@@ -11891,16 +12040,18 @@ def expense_dashboard():
                s.salary_amount
         FROM expenses e
         LEFT JOIN salaries s ON s.expense_id = e.id
+        WHERE e.workspace = ?
     """
+    params = [workspace]
 
     if filter_type == "salary":
-        base_query += " WHERE s.id IS NOT NULL"
+        base_query += " AND s.id IS NOT NULL"
     elif filter_type == "expense":
-        base_query += " WHERE s.id IS NULL"
+        base_query += " AND s.id IS NULL"
 
     base_query += " ORDER BY e.created_at DESC"
 
-    expenses = conn.execute(base_query).fetchall()
+    expenses = conn.execute(base_query, tuple(params)).fetchall()
     conn.close()
 
     return render_template(
@@ -11908,12 +12059,19 @@ def expense_dashboard():
         total_expense=total_expense,
         total_salary=total_salary,
         expenses=expenses,
-        filter_type=filter_type
+        filter_type=filter_type,
+        expense_workspace=workspace,
+        expense_workspace_label=(
+            "Textile Manufacturing" if workspace == "textile" else "Textile Showroom"
+        ),
     )
 
 
 @app.route("/settings", methods=["GET", "POST"])
 def settings():
+    if not session.get("is_super_admin"):
+        return render_template("workspace_settings.html")
+
     active_tab = request.args.get("tab", "data-settings").strip() or "data-settings"
     status = request.args.get("status", "").strip()
     valid_tabs = {
@@ -12246,59 +12404,82 @@ def order_edit(order_id):
     
 @app.route("/expense/add", methods=["GET", "POST"])
 def expense_add():
+    workspace = selected_workspace()
     conn = get_db()
+    expense_no = generate_expense_no(conn)
+    staffs = conn.execute(
+        "SELECT tailor_code, name FROM tailors "
+        "WHERE status = 'Active' AND workspace = ? ORDER BY name",
+        (workspace,),
+    ).fetchall()
 
     if request.method == "POST":
         name = request.form.get("expense_name", "").strip()
         expense_amount = request.form.get("expense_amount", "").strip()
         salary_amount = request.form.get("salary_amount", "").strip()
         is_salary = request.form.get("is_salary") == "1"
-
-        expense_no = generate_expense_no(conn)
-
-        # âœ… PRIORITY VALIDATION
         if not name:
+            conn.close()
             return render_template(
                 "expense_add.html",
-                error="Expense name is required",
-                expense_no=expense_no
+                error="Expense name is required.",
+                expense_no=expense_no,
+                staffs=staffs,
+                expense_workspace=workspace,
+                form_is_salary=is_salary,
+                selected_staff_no=request.form.get("staff_no", ""),
             )
 
+        amount_text = salary_amount if is_salary else expense_amount
+        try:
+            final_amount = float(amount_text)
+            if not math.isfinite(final_amount) or final_amount < 0:
+                raise ValueError
+        except ValueError:
+            conn.close()
+            return render_template(
+                "expense_add.html",
+                error="Enter a valid non-negative amount.",
+                expense_no=expense_no,
+                staffs=staffs,
+                expense_workspace=workspace,
+                form_is_salary=is_salary,
+                selected_staff_no=request.form.get("staff_no", ""),
+            )
+
+        staff_no = request.form.get("staff_no", "").strip()
         if is_salary:
-            if not salary_amount:
+            staff = conn.execute(
+                "SELECT tailor_code FROM tailors "
+                "WHERE tailor_code = ? AND workspace = ? "
+                "AND (status = 'Active' OR tailor_code = ?)",
+                (staff_no, workspace, salary["staff_no"] if salary else ""),
+            ).fetchone()
+            if not staff:
+                conn.close()
                 return render_template(
                     "expense_add.html",
-                    error="Salary amount is required",
-                    expense_no=expense_no
+                    error="Select an active employee from this workspace.",
+                    expense_no=expense_no,
+                    staffs=staffs,
+                    expense_workspace=workspace,
+                    form_is_salary=True,
+                    selected_staff_no=staff_no,
                 )
-            final_amount = float(salary_amount)
-        else:
-            if not expense_amount:
-                return render_template(
-                    "expense_add.html",
-                    error="Expense amount is required",
-                    expense_no=expense_no
-                )
-            final_amount = float(expense_amount)
 
         created_at = now_str()
         cur = conn.cursor()
-
-        # âœ… EXPENSE INSERT (single source of truth)
         cur.execute(
             """
-            INSERT INTO expenses (expense_no, expense_name, amount, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO expenses (expense_no, expense_name, amount, created_at, workspace)
+            VALUES (?, ?, ?, ?, ?)
             """,
-            (expense_no, name, final_amount, created_at),
+            (expense_no, name, final_amount, created_at, workspace),
         )
         expense_id = cur.lastrowid
 
-        # âœ… SALARY INSERT ONLY WHEN CHECKED
         if is_salary:
-            staff_no = request.form.get("staff_no") or "-"
-            shift_no = request.form.get("shift_no") or "-"   # âœ… prevents NOT NULL crash
-
+            shift_no = request.form.get("shift_no") or "-"
             cur.execute(
                 """
                 INSERT INTO salaries (
@@ -12310,84 +12491,99 @@ def expense_add():
                     expense_id,
                     staff_no,
                     shift_no,
-                    float(salary_amount),
+                    final_amount,
                     created_at,
                 ),
             )
 
-
         conn.commit()
         conn.close()
-
-        # âœ… PRINT USES FINAL PRIORITY AMOUNT
-        # generate_expense_pdf_80mm(expense_no, name, final_amount, created_at)
         generate_expense_pdf_80mm(
             expense_no,
             name,
             final_amount,
             created_at,
             is_salary=is_salary,
-            staff_no=request.form.get("staff_no")
+            staff_no=staff_no if is_salary else None,
         )
-
-        return redirect(url_for("expense_dashboard"))
-
-    # expense_no = generate_expense_no(conn)
-    # conn.close()
-    # return render_template("expense_add.html", expense_no=expense_no)
-
-    expense_no = generate_expense_no(conn)
-
-    # âœ… FETCH STAFF LIST FOR DROPDOWN
-    staffs = conn.execute(
-        "SELECT tailor_code, name FROM tailors WHERE status = 'Active' ORDER BY name"
-    ).fetchall()
+        return redirect(url_for("expense_dashboard", workspace=workspace))
 
     conn.close()
-
     return render_template(
         "expense_add.html",
         expense_no=expense_no,
-        staffs=staffs
+        staffs=staffs,
+        expense_workspace=workspace,
+        form_is_salary=False,
+        selected_staff_no="",
     )
 
 
 @app.route("/expense/<int:expense_id>/edit", methods=["GET", "POST"])
 def expense_edit(expense_id: int):
+    workspace = selected_workspace()
     conn = get_db()
     expense = conn.execute(
-        "SELECT * FROM expenses WHERE id = ?",
-        (expense_id,),
+        "SELECT * FROM expenses WHERE id = ? AND workspace = ?",
+        (expense_id, workspace),
     ).fetchone()
+    if not expense:
+        conn.close()
+        abort(404)
+
     salary = conn.execute(
         "SELECT * FROM salaries WHERE expense_id = ?",
         (expense_id,),
     ).fetchone()
     staffs = conn.execute(
-        "SELECT tailor_code, name FROM tailors WHERE status = 'Active' ORDER BY name"
+        "SELECT tailor_code, name FROM tailors "
+        "WHERE workspace = ? AND (status = 'Active' OR tailor_code = ?) ORDER BY name",
+        (workspace, salary["staff_no"] if salary else ""),
     ).fetchall()
-    if not expense:
-        conn.close()
-        return redirect(url_for("expense_dashboard"))
 
     if request.method == "POST":
         name = request.form.get("expense_name", "").strip()
         amount = request.form.get("expense_amount", "").strip()
-        if not name or not amount:
+        try:
+            amount_value = float(amount)
+            if not math.isfinite(amount_value) or amount_value < 0:
+                raise ValueError
+        except ValueError:
+            amount_value = None
+        if not name or amount_value is None:
             conn.close()
             return render_template(
                 "expense_edit.html",
                 expense=expense,
                 salary=salary,
                 staffs=staffs,
-                error="Name and amount are required.",
+                error="Enter a name and a valid non-negative amount.",
+                expense_workspace=workspace,
             )
+        staff_no = request.form.get("staff_no", "").strip()
+        if salary:
+            staff = conn.execute(
+                "SELECT tailor_code FROM tailors "
+                "WHERE tailor_code = ? AND workspace = ? "
+                "AND (status = 'Active' OR tailor_code = ?)",
+                (staff_no, workspace, salary["staff_no"] if salary else ""),
+            ).fetchone()
+            if not staff:
+                conn.close()
+                return render_template(
+                    "expense_edit.html",
+                    expense=expense,
+                    salary=salary,
+                    staffs=staffs,
+                    error="Select an active employee from this workspace.",
+                    expense_workspace=workspace,
+                )
         conn.execute(
-            "UPDATE expenses SET expense_name = ?, amount = ? WHERE id = ?",
-            (name, float(amount), expense_id),
+            "UPDATE expenses SET expense_name = ?, amount = ? "
+            "WHERE id = ? AND workspace = ?",
+            (name, amount_value, expense_id, workspace),
         )
         if salary:
-            staff_no = request.form.get("staff_no", "").strip() or "-"
             shift_no = salary["shift_no"] if salary["shift_no"] else "-"
             conn.execute(
                 """
@@ -12395,11 +12591,11 @@ def expense_edit(expense_id: int):
                 SET staff_no = ?, shift_no = ?, salary_amount = ?
                 WHERE expense_id = ?
                 """,
-                (staff_no, shift_no, float(amount), expense_id),
+                (staff_no, shift_no, amount_value, expense_id),
             )
         conn.commit()
         conn.close()
-        return redirect(url_for("expense_dashboard"))
+        return redirect(url_for("expense_dashboard", workspace=workspace))
 
     conn.close()
     return render_template(
@@ -12407,17 +12603,27 @@ def expense_edit(expense_id: int):
         expense=expense,
         salary=salary,
         staffs=staffs,
+        expense_workspace=workspace,
     )
 
 
 @app.route("/expense/<int:expense_id>/delete", methods=["POST"])
 def expense_delete(expense_id: int):
+    workspace = selected_workspace()
     conn = get_db()
-    conn.execute("DELETE FROM salaries WHERE expense_id = ?", (expense_id,))
-    conn.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    expense = conn.execute(
+        "SELECT id FROM expenses WHERE id = ? AND workspace = ?",
+        (expense_id, workspace),
+    ).fetchone()
+    if expense:
+        conn.execute("DELETE FROM salaries WHERE expense_id = ?", (expense_id,))
+        conn.execute(
+            "DELETE FROM expenses WHERE id = ? AND workspace = ?",
+            (expense_id, workspace),
+        )
     conn.commit()
     conn.close()
-    return redirect(url_for("expense_dashboard"))
+    return redirect(url_for("expense_dashboard", workspace=workspace))
 
 
 @app.route("/categories", methods=["GET", "POST"])
@@ -12455,37 +12661,37 @@ def categories():
         elif action == "delete_category":
             category_id = request.form.get("category_id")
             if category_id:
-                # 1. Nullify historical worker salary records for any child subcategories
-                cur.execute(
-                    """
-                    UPDATE worker_work_salaries
-                    SET subcategory_id = NULL
-                    WHERE subcategory_id IN (
-                        SELECT id FROM subcategories WHERE category_id = ?
+                if db_table_exists(conn, "worker_work_salaries"):
+                    cur.execute(
+                        """
+                        UPDATE worker_work_salaries
+                        SET subcategory_id = NULL
+                        WHERE subcategory_id IN (
+                            SELECT id FROM subcategories WHERE category_id = ?
+                        )
+                        """,
+                        (category_id,),
                     )
-                    """,
-                    (category_id,),
-                )
-                # 2. Delete prices and work salary configs for child subcategories
-                cur.execute(
-                    """
-                    DELETE FROM subcategory_prices
-                    WHERE subcategory_id IN (
-                        SELECT id FROM subcategories WHERE category_id = ?
+                if db_table_exists(conn, "subcategory_prices"):
+                    cur.execute(
+                        """
+                        DELETE FROM subcategory_prices
+                        WHERE subcategory_id IN (
+                            SELECT id FROM subcategories WHERE category_id = ?
+                        )
+                        """,
+                        (category_id,),
                     )
-                    """,
-                    (category_id,),
-                )
-                cur.execute(
-                    """
-                    DELETE FROM work_salary_configs
-                    WHERE subcategory_id IN (
-                        SELECT id FROM subcategories WHERE category_id = ?
+                if db_table_exists(conn, "work_salary_configs"):
+                    cur.execute(
+                        """
+                        DELETE FROM work_salary_configs
+                        WHERE subcategory_id IN (
+                            SELECT id FROM subcategories WHERE category_id = ?
+                        )
+                        """,
+                        (category_id,),
                     )
-                    """,
-                    (category_id,),
-                )
-                # 3. Delete measurement fields for child subcategories
                 cur.execute(
                     """
                     DELETE FROM measurement_fields
@@ -12538,21 +12744,21 @@ def categories():
         elif action == "delete_subcategory":
             subcategory_id = request.form.get("subcategory_id")
             if subcategory_id:
-                # 1. Nullify historical worker salary records pointing to this subcategory
-                cur.execute(
-                    "UPDATE worker_work_salaries SET subcategory_id = NULL WHERE subcategory_id = ?",
-                    (subcategory_id,),
-                )
-                # 2. Delete prices and work salary configs for this subcategory
-                cur.execute(
-                    "DELETE FROM subcategory_prices WHERE subcategory_id = ?",
-                    (subcategory_id,),
-                )
-                cur.execute(
-                    "DELETE FROM work_salary_configs WHERE subcategory_id = ?",
-                    (subcategory_id,),
-                )
-                # 3. Delete measurement fields
+                if db_table_exists(conn, "worker_work_salaries"):
+                    cur.execute(
+                        "UPDATE worker_work_salaries SET subcategory_id = NULL WHERE subcategory_id = ?",
+                        (subcategory_id,),
+                    )
+                if db_table_exists(conn, "subcategory_prices"):
+                    cur.execute(
+                        "DELETE FROM subcategory_prices WHERE subcategory_id = ?",
+                        (subcategory_id,),
+                    )
+                if db_table_exists(conn, "work_salary_configs"):
+                    cur.execute(
+                        "DELETE FROM work_salary_configs WHERE subcategory_id = ?",
+                        (subcategory_id,),
+                    )
                 cur.execute(
                     "DELETE FROM measurement_fields WHERE subcategory_id = ?",
                     (subcategory_id,),
@@ -12718,10 +12924,12 @@ def categories():
 
 @app.route("/api/staff/<staff_code>")
 def get_staff_name(staff_code):
+    workspace = selected_workspace()
     conn = get_db()
     row = conn.execute(
-        "SELECT name, phone, role, status FROM tailors WHERE tailor_code = ?",
-        (staff_code,)
+        "SELECT name, phone, role, status FROM tailors "
+        "WHERE tailor_code = ? AND workspace = ?",
+        (staff_code, workspace),
     ).fetchone()
     conn.close()
 
@@ -12865,7 +13073,9 @@ def order_detail(order_id: int):
                     _m[_k] = _typed
         except Exception:
             pass
-    tailors = conn.execute("SELECT * FROM tailors ORDER BY team, name").fetchall()
+    tailors = conn.execute(
+        "SELECT * FROM tailors WHERE workspace = 'showroom' ORDER BY team, name"
+    ).fetchall()
     images = conn.execute(
         "SELECT filename, label, item_type FROM order_images WHERE order_id = ?",
         (order_id,),
@@ -14418,10 +14628,54 @@ def orders_bulk_delete():
         return jsonify({"ok": True, "message": "Orders successfully deleted."})
     return redirect(url_for("orders"))
 
+STAFF_TYPES = ("Full Time", "Part Time")
+
+
+def selected_workspace() -> str:
+    requested_workspace = request.args.get("workspace")
+    if requested_workspace in {"textile", "showroom"}:
+        return requested_workspace
+    active_workspace = session.get("workspace_mode")
+    if active_workspace in {"textile", "showroom"}:
+        return active_workspace
+    return "showroom"
+
+
+def validate_staff_form():
+    fields = {
+        "name": request.form.get("name", "").strip(),
+        "role": request.form.get("role", "").strip(),
+        "phone": request.form.get("phone", "").strip(),
+        "status": request.form.get("status", "Active").strip() or "Active",
+        "staff_type": request.form.get("staff_type", "").strip(),
+        "initial_salary": request.form.get("initial_salary", "").strip(),
+        "joining_date": request.form.get("joining_date", "").strip(),
+    }
+    if not fields["name"] or not fields["role"] or not fields["phone"]:
+        return None, "Name, role, and phone are required."
+    if not is_valid_phone(fields["phone"]):
+        return None, "Phone number can contain only digits and leading +."
+    if fields["staff_type"] not in STAFF_TYPES:
+        return None, "Select a valid staff type."
+    try:
+        salary = Decimal(fields["initial_salary"])
+        if not salary.is_finite() or salary < 0:
+            raise InvalidOperation
+    except (InvalidOperation, ValueError):
+        return None, "Enter a valid non-negative initial salary."
+    try:
+        joining_date = datetime.strptime(fields["joining_date"], "%Y-%m-%d").date()
+    except ValueError:
+        return None, "Enter a valid joining date."
+    fields["initial_salary"] = salary
+    fields["joining_date"] = joining_date
+    return fields, None
+
+
 @app.route("/tailors")
 def tailors():
+    workspace = selected_workspace()
     conn = get_db()
-
     rows = conn.execute(
         """
         SELECT
@@ -14431,12 +14685,16 @@ def tailors():
             t.role,
             t.phone,
             t.status,
+            t.staff_type,
+            t.initial_salary,
+            t.joining_date,
             (
                 SELECT GROUP_CONCAT(DISTINCT o.id)
                 FROM orders o
                 JOIN order_items oi ON oi.order_id = o.id
                 JOIN measurements m ON m.customer_id = o.customer_id
-                WHERE m.assigned_tailor = t.name
+                WHERE t.workspace = 'showroom'
+                  AND m.assigned_tailor = t.name
                   AND m.assigned_tailor IS NOT NULL
                   AND m.assigned_tailor != ''
                   AND m.kind LIKE '%' || oi.item_type || '%'
@@ -14446,65 +14704,79 @@ def tailors():
                 FROM orders o
                 JOIN order_items oi ON oi.order_id = o.id
                 JOIN measurements m ON m.customer_id = o.customer_id
-                WHERE m.assigned_tailor = t.name
+                WHERE t.workspace = 'showroom'
+                  AND m.assigned_tailor = t.name
                   AND m.assigned_tailor IS NOT NULL
                   AND m.assigned_tailor != ''
                   AND m.kind LIKE '%' || oi.item_type || '%'
             ) AS order_count
         FROM tailors t
+        WHERE t.workspace = ?
         ORDER BY t.id DESC
-        """
+        """,
+        (workspace,),
     ).fetchall()
-
     conn.close()
-    return render_template("tailors.html", tailors=rows, title="Tailors")
+    workspace_label = "Textile Manufacturing" if workspace == "textile" else "Textile Showroom"
+    return render_template(
+        "tailors.html",
+        tailors=rows,
+        title="Employees",
+        employee_workspace=workspace,
+        employee_workspace_label=workspace_label,
+    )
 
 
 @app.route("/tailors/<int:tailor_id>")
 def tailor_detail(tailor_id: int):
+    workspace = selected_workspace()
     conn = get_db()
     tailor = conn.execute(
-        "SELECT * FROM tailors WHERE id = ?",
-        (tailor_id,),
+        "SELECT * FROM tailors WHERE id = ? AND workspace = ?",
+        (tailor_id, workspace),
     ).fetchone()
     if not tailor:
         conn.close()
-        return redirect(url_for("tailors"))
+        abort(404)
 
-    orders = conn.execute(
-        """
-        SELECT DISTINCT o.*, c.name AS customer_name, c.phone AS customer_phone
-        FROM orders o
-        JOIN customers c ON c.id = o.customer_id
-        JOIN order_items oi ON oi.order_id = o.id
-        JOIN measurements m ON m.customer_id = o.customer_id
-        WHERE m.assigned_tailor = ?
-          AND m.assigned_tailor IS NOT NULL
-          AND m.assigned_tailor != ''
-          AND m.kind LIKE '%' || oi.item_type || '%'
-        ORDER BY o.created_at DESC
-        """,
-        (tailor["name"],),
-    ).fetchall()
-    measurements = conn.execute(
-        """
-        SELECT m.*, c.name AS customer_name, c.phone AS customer_phone
-        FROM measurements m
-        JOIN customers c ON c.id = m.customer_id
-        WHERE m.assigned_tailor = ?
-        ORDER BY m.created_at DESC
-        """,
-        (tailor["name"],),
-    ).fetchall()
-    salary_total_row = conn.execute(
-        """
-        SELECT COALESCE(SUM(salary_amount), 0) AS total_salary
-        FROM salaries
-        WHERE staff_no = ?
-        """,
-        (tailor["tailor_code"],),
-    ).fetchone()
-    salary_total = float(salary_total_row["total_salary"] or 0) if salary_total_row else 0.0
+    orders = []
+    measurements = []
+    salary_total = 0.0
+    if workspace == "showroom":
+        orders = conn.execute(
+            """
+            SELECT DISTINCT o.*, c.name AS customer_name, c.phone AS customer_phone
+            FROM orders o
+            JOIN customers c ON c.id = o.customer_id
+            JOIN order_items oi ON oi.order_id = o.id
+            JOIN measurements m ON m.customer_id = o.customer_id
+            WHERE m.assigned_tailor = ?
+              AND m.assigned_tailor IS NOT NULL
+              AND m.assigned_tailor != ''
+              AND m.kind LIKE '%' || oi.item_type || '%'
+            ORDER BY o.created_at DESC
+            """,
+            (tailor["name"],),
+        ).fetchall()
+        measurements = conn.execute(
+            """
+            SELECT m.*, c.name AS customer_name, c.phone AS customer_phone
+            FROM measurements m
+            JOIN customers c ON c.id = m.customer_id
+            WHERE m.assigned_tailor = ?
+            ORDER BY m.created_at DESC
+            """,
+            (tailor["name"],),
+        ).fetchall()
+        salary_total_row = conn.execute(
+            """
+            SELECT COALESCE(SUM(salary_amount), 0) AS total_salary
+            FROM salaries
+            WHERE staff_no = ?
+            """,
+            (tailor["tailor_code"],),
+        ).fetchone()
+        salary_total = float(salary_total_row["total_salary"] or 0) if salary_total_row else 0.0
     conn.close()
     return render_template(
         "tailor_detail.html",
@@ -14512,63 +14784,64 @@ def tailor_detail(tailor_id: int):
         orders=orders,
         measurements=measurements,
         salary_total=salary_total,
-        title="Tailor Orders",
+        title="Employee Details",
+        employee_workspace=workspace,
     )
 
 
 @app.route("/tailors/add", methods=["GET", "POST"])
 def tailor_add():
+    workspace = selected_workspace()
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        role_text = request.form.get("role", "").strip()
-        phone = request.form.get("phone", "").strip()
-        status = request.form.get("status", "Active").strip() or "Active"
-        if not name or not role_text or not phone:
+        fields, error = validate_staff_form()
+        if error:
             conn = get_db()
             tailor_code = generate_tailor_code(conn)
             conn.close()
             return render_template(
                 "tailor_add.html",
                 tailor_code=tailor_code,
-                title="Add Tailor",
-                error="Name, role, and phone are required.",
-            )
-        if not is_valid_phone(phone):
-            conn = get_db()
-            tailor_code = generate_tailor_code(conn)
-            conn.close()
-            return render_template(
-                "tailor_add.html",
-                tailor_code=tailor_code,
-                title="Add Tailor",
-                error="Phone number can contain only digits and leading +.",
+                title="Add Employee",
+                error=error,
+                employee_workspace=workspace,
+                staff_types=STAFF_TYPES,
+                staff_type=request.form.get("staff_type", ""),
+                initial_salary=request.form.get("initial_salary", ""),
+                joining_date=request.form.get("joining_date", ""),
             )
         conn = get_db()
         try:
             cur = conn.execute(
                 """
-                INSERT INTO tailors (tailor_code, name, role, phone, status, team)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO tailors (
+                    tailor_code, name, role, phone, status, team, workspace,
+                    staff_type, initial_salary, joining_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     None,
-                    name,
-                    role_text,
-                    phone,
-                    status,
-                    role_text,
+                    fields["name"],
+                    fields["role"],
+                    fields["phone"],
+                    fields["status"],
+                    fields["role"],
+                    workspace,
+                    fields["staff_type"],
+                    fields["initial_salary"],
+                    fields["joining_date"],
                 ),
             )
             tailor_id = cur.lastrowid
             if tailor_id is None:
                 raise ValueError("Failed to generate tailor ID.")
-            tailor_code = next_staff_code_for_role(conn, role_text)
+            tailor_code = next_staff_code_for_role(conn, fields["role"])
             conn.execute(
-                "UPDATE tailors SET tailor_code = ? WHERE id = ?",
-                (tailor_code, int(tailor_id)),
+                "UPDATE tailors SET tailor_code = ? WHERE id = ? AND workspace = ?",
+                (tailor_code, int(tailor_id), workspace),
             )
             conn.commit()
-            return redirect(url_for("tailors"))
+            return redirect(url_for("tailors", workspace=workspace))
         except Exception:
             conn.rollback()
             raise
@@ -14581,89 +14854,98 @@ def tailor_add():
     return render_template(
         "tailor_add.html",
         tailor_code=tailor_code,
-        title="Add Tailor",
+        title="Add Employee",
+        employee_workspace=workspace,
+        staff_types=STAFF_TYPES,
+        staff_type="Full Time",
+        initial_salary="",
+        joining_date="",
     )
 
 
 @app.route("/tailors/edit/<int:tailor_id>", methods=["GET", "POST"])
 def tailor_edit(tailor_id):
+    workspace = selected_workspace()
     conn = get_db()
+    tailor = conn.execute(
+        "SELECT * FROM tailors WHERE id = ? AND workspace = ?",
+        (tailor_id, workspace),
+    ).fetchone()
+    if not tailor:
+        conn.close()
+        abort(404)
 
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        role_text = request.form.get("role", "").strip()
-        phone = request.form.get("phone", "").strip()
-        status = request.form.get("status", "Active").strip() or "Active"
-        if not name or not role_text or not phone:
-            tailor = conn.execute(
-                "SELECT * FROM tailors WHERE id = ?",
-                (tailor_id,),
-            ).fetchone()
+        fields, error = validate_staff_form()
+        if error:
             conn.close()
             return render_template(
                 "tailor_edit.html",
                 tailor=tailor,
-                title="Edit Tailor",
-                error="Name, role, and phone are required.",
+                title="Edit Employee",
+                error=error,
+                employee_workspace=workspace,
+                staff_types=STAFF_TYPES,
+                staff_type=request.form.get("staff_type", tailor["staff_type"]),
+                initial_salary=request.form.get("initial_salary", tailor["initial_salary"]),
+                joining_date=request.form.get("joining_date", ""),
             )
-        if not is_valid_phone(phone):
-            tailor = conn.execute(
-                "SELECT * FROM tailors WHERE id = ?",
-                (tailor_id,),
-            ).fetchone()
-            conn.close()
-            return render_template(
-                "tailor_edit.html",
-                tailor=tailor,
-                title="Edit Tailor",
-                error="Phone number can contain only digits and leading +.",
-            )
-        existing = conn.execute(
-            "SELECT tailor_code FROM tailors WHERE id = ?",
-            (tailor_id,),
-        ).fetchone()
-        existing_code = str(existing["tailor_code"]).strip() if existing and existing["tailor_code"] else ""
-        expected_prefix = _staff_prefix(role_text)
-        if existing_code.startswith(expected_prefix):
-            staff_code = existing_code
-        else:
-            staff_code = next_staff_code_for_role(conn, role_text)
+        existing_code = str(tailor["tailor_code"] or "").strip()
+        expected_prefix = _staff_prefix(fields["role"])
+        staff_code = (
+            existing_code
+            if existing_code.startswith(expected_prefix)
+            else next_staff_code_for_role(conn, fields["role"])
+        )
         conn.execute(
             """
             UPDATE tailors
-            SET tailor_code = ?, name = ?, role = ?, phone = ?, status = ?, team = ?
-            WHERE id = ?
+            SET tailor_code = ?, name = ?, role = ?, phone = ?, status = ?, team = ?,
+                staff_type = ?, initial_salary = ?, joining_date = ?
+            WHERE id = ? AND workspace = ?
             """,
             (
                 staff_code,
-                name,
-                role_text,
-                phone,
-                status,
-                role_text,   # team = role (same logic as add)
+                fields["name"],
+                fields["role"],
+                fields["phone"],
+                fields["status"],
+                fields["role"],
+                fields["staff_type"],
+                fields["initial_salary"],
+                fields["joining_date"],
                 tailor_id,
+                workspace,
             ),
         )
         conn.commit()
         conn.close()
-        return redirect(url_for("tailors"))
+        return redirect(url_for("tailors", workspace=workspace))
 
-    tailor = conn.execute(
-        "SELECT * FROM tailors WHERE id = ?",
-        (tailor_id,),
-    ).fetchone()
-
-    conn.close()
-    return render_template("tailor_edit.html", tailor=tailor, title="Edit Tailor")
+    joining_date = tailor["joining_date"]
+    return render_template(
+        "tailor_edit.html",
+        tailor=tailor,
+        title="Edit Employee",
+        employee_workspace=workspace,
+        staff_types=STAFF_TYPES,
+        staff_type=tailor["staff_type"],
+        initial_salary=tailor["initial_salary"],
+        joining_date=joining_date.strftime("%Y-%m-%d") if joining_date else "",
+    )
 
 
 @app.route("/tailors/delete/<int:tailor_id>", methods=["POST"])
 def tailor_delete(tailor_id):
+    workspace = selected_workspace()
     conn = get_db()
-    conn.execute("DELETE FROM tailors WHERE id = ?", (tailor_id,))
+    conn.execute(
+        "DELETE FROM tailors WHERE id = ? AND workspace = ?",
+        (tailor_id, workspace),
+    )
     conn.commit()
     conn.close()
-    return redirect(url_for("tailors"))
+    return redirect(url_for("tailors", workspace=workspace))
 
 
 @app.route("/customers")
@@ -16358,9 +16640,11 @@ from dotenv import load_dotenv
 def serve_font_file(filename: str):
     return send_from_directory(FONTS_FOLDER, filename)
 
-# ---- Textile module ----
+# ---- Textile and access-control modules ----
 import textile
 textile.init_app(app, get_db)
+import access_control
+access_control.init_app(app, get_db)
 
 load_dotenv()  # ensure .env is loaded before reading vars
 

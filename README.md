@@ -57,3 +57,12 @@ New tables: `tx_products`, `tx_purchases`, `tx_purchase_items`, `tx_sales_orders
 - **Dashboard numbers:** "Tax Collected" = this month's sales × `GST_PERCENT` (5, top of `textile.py`). "This Month / Last Month" bars compare each month with the one before it.
 - **Design Preview:** uses drawn garment shapes with pattern and colour, since there are no model photos in the project.
 - **Not tested here:** I ran every page and form against a stubbed database, but not against your real SQL Server or in a browser. Please check the layout once on your side.
+
+## Workspaces, users, and roles
+
+- The configured login in Settings remains the bootstrap Super Admin. Use **Settings → User Roles & Access** to create individual accounts, groups, workspace assignments, and roles.
+- The workspace selector is in Settings, not at the top of the sidebar. Users assigned both workspaces can choose Textile Manufacturing, Textile Showroom, or both. Role permissions are stored separately per workspace.
+- Access-control tables use the existing SQL Server connection and are created additively on the first login. Existing business tables and records are not rewritten.
+- Role templates include per-screen Read, Edit, Add, Delete, and approval settings, plus role copy/reset, search, bulk selection, approval queue, and audit history. Backend routes deny missing permissions; the browser hiding a menu item is not the security boundary.
+- Sensitive writes can be held for Super Admin approval. After approval, the user must resubmit the same form unchanged.
+- The legacy ERP has no branch keys on business records. Existing records remain unmodified and are treated as Main Branch for access setup. Accounts scoped only to a new branch or a single warehouse are intentionally blocked from legacy records until the business data layer is migrated to enforce row-level branch/warehouse filtering.
