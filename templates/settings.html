@@ -15,6 +15,7 @@
     <button class="tab-chip" type="button" data-tab="printer-settings">Printer Settings</button>
     <button class="tab-chip" type="button" data-tab="login-settings">Login Settings</button>
     <button class="tab-chip" type="button" data-tab="branding">Branding</button>
+    <button class="tab-chip" type="button" onclick="location.href='{{ url_for('roles.manage') }}'">Roles</button>
   </div>
 
   {% if status_message %}

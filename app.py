@@ -474,7 +474,7 @@ def check_license():
     valid, message, warning = validate_license()
 
     if not valid:
-        return render_template("license_error.html", message=message)
+        return render_template("licence_error.html", message=message)
 
 
 class SqlRow(dict):
@@ -16361,6 +16361,8 @@ def serve_font_file(filename: str):
 # ---- Textile module ----
 import textile
 textile.init_app(app, get_db)
+import roles
+roles.init_app(app, get_db)
 
 load_dotenv()  # ensure .env is loaded before reading vars
 

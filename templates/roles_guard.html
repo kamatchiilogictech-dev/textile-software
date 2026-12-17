@@ -1,0 +1,11 @@
+{% if hidden_rules %}<script>
+(function(){
+  const rules = {{ hidden_rules|tojson }};
+  const words = {add: /\/(new|add|purchase$)/, edit: /\/edit/, delete: /\/(delete|cancel)/};
+  document.querySelectorAll("a[href], form[action]").forEach(el => {
+    const path = new URL(el.getAttribute("href") || el.getAttribute("action"), location.href).pathname;
+    if (rules.some(([url, a]) => (path === url || path.startsWith(url + "/")) && (a === "read" || words[a].test(path))))
+      el.style.display = "none";
+  });
+})();
+</script>{% endif %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><h1>Roles</h1></div></div>
+<section class="card">
+  {% if msg %}<div class="alert alert-info">{{ msg }}</div>{% endif %}
+  <div class="role-bar">
+    <form method="get"><label>Role
+      <select name="role" onchange="this.form.submit()">
+        {% for r in roles %}<option value="{{ r['id'] }}" {% if r['id'] == role_id %}selected{% endif %}>{{ r['name'] }}</option>{% endfor %}
+      </select></label></form>
+    <form method="post"><input type="hidden" name="do" value="new_role">
+      <label>New role <input name="name" required></label> <button class="btn">Add Role</button></form>
+    <label>Interface
+      <select id="interface"><option value="normal">Normal Textile</option><option value="showroom">Textile Showroom</option></select></label>
+  </div>
+  {% if role_id %}
+  <p id="showroom-note" hidden>Textile Showroom permissions innum ready aagala (coming soon).</p>
+  <form method="post" id="perm-form">
+    <input type="hidden" name="do" value="save"><input type="hidden" name="role" value="{{ role_id }}">
+    <label><input type="checkbox" data-all="all"> Select All</label>
+    <div class="role-scroll"><table class="role-table">
+      {% for group, items in modules.items()|groupby('1.0') %}
+      <tr class="role-group"><th>{{ group }}</th><td colspan="4"><label><input type="checkbox" data-all="group"> Select All</label></td></tr>
+        {% for key, m in items %}
+        <tr data-group="{{ group }}"><td>{{ m[1] }}</td>
+          {% for a in actions %}<td><label><input type="checkbox" name="{{ key }}:{{ a }}" {% if a in perms.get(key, []) %}checked{% endif %}> {{ a|title }}</label></td>{% endfor %}
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </table></div>
+    <button class="btn primary">Submit</button>
+  </form>
+  <h3>Users in this role</h3>
+  {% for u in users %}
+    <form method="post"><input type="hidden" name="do" value="delete_user"><input type="hidden" name="role" value="{{ role_id }}">
+      <input type="hidden" name="user_id" value="{{ u['id'] }}">{{ u['username'] }} <button class="btn">Remove</button></form>
+  {% endfor %}
+  <form method="post" class="role-bar" autocomplete="off"><input type="hidden" name="do" value="new_user"><input type="hidden" name="role" value="{{ role_id }}">
+    <label>Username <input name="username" required></label>
+    <label>Password <input type="password" name="password" autocomplete="new-password" required></label>
+    <button class="btn">Add User</button></form>
+  {% else %}<p>Create a role</p>{% endif %}
+</section>
+<style>
+  .role-bar{display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin:12px 0}
+  .role-scroll{overflow-x:auto}.role-table{width:100%;border-collapse:collapse;margin:10px 0}
+  .role-table th,.role-table td{border:1px solid #d1d5db;padding:8px;text-align:left}
+  .card .role-table label,#perm-form>label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;margin:0;white-space:nowrap}
+  .card #perm-form input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0;padding:0;flex:none}
+  .role-bar form{display:flex;gap:8px;align-items:end;margin:0}
+  .role-table th,.role-table td{padding:6px 10px}
+</style>
+<script>
+(function(){
+  const form = document.getElementById("perm-form"), pick = document.getElementById("interface");
+  pick.onchange = () => { const s = pick.value === "showroom";
+    if (form) { form.hidden = s; document.getElementById("showroom-note").hidden = !s; } };
+  if (!form) return;
+  form.addEventListener("change", e => {
+    const t = e.target, all = t.dataset.all;
+    if (all) {
+      let boxes = [...form.querySelectorAll("input[name]")];
+      if (all === "group") { const g = t.closest("tr").querySelector("th").textContent;
+        boxes = boxes.filter(b => b.closest("tr").dataset.group === g); }
+      boxes.forEach(b => b.checked = t.checked);
+    } else if (t.name) {
+      const row = t.closest("tr"), read = row.querySelector('[name$=":read"]');
+      if (t === read && !t.checked) row.querySelectorAll("input").forEach(b => b.checked = false);
+      else if (t.checked) read.checked = true;
+    }
+  });
+})();
+</script>
+{% endblock %}
