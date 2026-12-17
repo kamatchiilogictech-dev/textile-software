@@ -81,6 +81,9 @@
             <a href="{{ url_for('tailors', workspace='textile') }}" class="nav-item {% if (request.endpoint or '').startswith('tailors') and request.args.get('workspace') == 'textile' %}active{% endif %}">
               <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span class="nav-label">Employees</span>
             </a>
+            <a href="{{ url_for('attendance', workspace='textile') }}" class="nav-item {% if (request.endpoint or '').startswith('attendance') and request.args.get('workspace') == 'textile' %}active{% endif %}">
+              <span class="nav-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span><span class="nav-label">Attendance</span>
+            </a>
             {% endif %}
             {% if 'finance' in allowed_access_modules.get('textile', []) %}
             <a href="{{ url_for('expense_dashboard', workspace='textile') }}" class="nav-item {% if (request.endpoint or '').startswith('expense') and request.args.get('workspace') == 'textile' %}active{% endif %}">
@@ -125,6 +128,9 @@
             {% if 'hr' in allowed_access_modules.get('showroom', []) %}
             <a href="{{ url_for('tailors', workspace='showroom') }}" class="nav-item {% if (request.endpoint or '').startswith('tailors') and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">
               <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span class="nav-label">Employees</span>
+            </a>
+            <a href="{{ url_for('attendance', workspace='showroom') }}" class="nav-item {% if (request.endpoint or '').startswith('attendance') and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">
+              <span class="nav-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span><span class="nav-label">Attendance</span>
             </a>
             {% endif %}
             {% if 'finance' in allowed_access_modules.get('showroom', []) %}

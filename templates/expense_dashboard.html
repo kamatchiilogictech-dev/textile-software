@@ -57,10 +57,11 @@
 <!-- TABLE -->
 <section class="card">
   {% if expenses %}
-  <div class="list-table" id="expenseListTable" style="--list-cols: 1fr 1.6fr 1fr 0.9fr 0.9fr 0.9fr 1.1fr 1.1fr;">
+  <div class="list-table" id="expenseListTable" style="--list-cols: 1fr 1.4fr 1.1fr 0.9fr 0.9fr 0.9fr 0.9fr 1.1fr 1.1fr;">
     <div class="list-row list-head">
       <div>Expense No</div>
       <div>Name</div>
+      <div>Customer</div>
       <div>Amount</div>
       <div>Staff No</div>
       <div>Shift</div>
@@ -72,6 +73,7 @@
     <div class="list-row">
       <div>{{ e.expense_no }}</div>
       <div><strong>{{ e.expense_name }}</strong></div>
+      <div>{{ e.customer_name or "-" }}</div>
       <div>₹ {{ e.amount }}</div>
       <div>{{ e.staff_no or "-" }}</div>
       <div>{{ e.shift_no or "-" }}</div>

@@ -75,8 +75,8 @@ class ExpenseWorkspaceTests(unittest.TestCase):
     def test_new_expense_is_saved_to_selected_workspace(self):
         database = RecordingDatabase()
         with patch.object(app_module, "get_db", return_value=database), patch.object(
-            app_module, "generate_expense_pdf_80mm"
-        ):
+            app_module.textile, "ensure_tables"
+        ), patch.object(app_module, "generate_expense_pdf_80mm"):
             with app_module.app.test_request_context(
                 "/expense/add?workspace=textile",
                 method="POST",
@@ -89,9 +89,21 @@ class ExpenseWorkspaceTests(unittest.TestCase):
             for query, params in database.statements
             if "INSERT INTO expenses" in query
         )
-        self.assertIn("workspace", insert_query)
-        self.assertEqual(insert_params[-1], "textile")
+        self.assertIn("workspace, customer_name", insert_query)
+        self.assertEqual(insert_params[-2:], ("textile", None))
         self.assertIn("workspace=textile", response.headers["Location"])
+
+    def test_textile_expense_customers_are_loaded_from_textile_sales(self):
+        database = RecordingDatabase()
+        with patch.object(app_module, "get_db", return_value=database), patch.object(
+            app_module.textile, "ensure_tables"
+        ):
+            with app_module.app.test_request_context("/expense/add?workspace=textile"):
+                app_module.expense_add()
+
+        self.assertTrue(
+            any("FROM tx_sales_orders" in query for query, _ in database.statements)
+        )
 
     def test_expense_edit_cannot_read_other_workspace_record(self):
         database = RecordingDatabase()

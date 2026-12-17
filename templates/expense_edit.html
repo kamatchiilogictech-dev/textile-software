@@ -27,6 +27,15 @@
         Amount
         <input type="number" step="0.01" name="expense_amount" value="{{ expense.amount }}" required>
       </label>
+      <label id="customerLabelEdit" {% if salary %}style="display:none;"{% endif %}>
+        Customer
+        <select name="customer_name">
+          <option value="">-- Select customer (optional) --</option>
+          {% for customer_name in customer_names %}
+          <option value="{{ customer_name }}" {% if selected_customer_name == customer_name %}selected{% endif %}>{{ customer_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <label>
         Staff no
         <select id="staffNoEdit" name="staff_no" {% if not salary %}disabled{% endif %}>

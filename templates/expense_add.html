@@ -79,6 +79,16 @@
               id="amountInput"
               value="{{ request.form.get('salary_amount' if form_is_salary else 'expense_amount', '') }}"
               required>
+        <small id="salaryEstimate" class="muted" hidden></small>
+      </label>
+      <label id="customerLabel">
+        Customer
+        <select name="customer_name" id="customerSelect">
+          <option value="">-- Select customer (optional) --</option>
+          {% for customer_name in customer_names %}
+          <option value="{{ customer_name }}" {% if selected_customer_name == customer_name %}selected{% endif %}>{{ customer_name }}</option>
+          {% endfor %}
+        </select>
       </label>
     </div>
 
@@ -92,7 +102,10 @@
 function loadStaffInfo() {
   const staffCode = document.getElementById("staffNo").value;
   const nameInput = document.getElementById("nameInput");
+  const amountInput = document.getElementById("amountInput");
   const box = document.getElementById("staffInfoBox");
+  const customerLabel = document.getElementById("customerLabel");
+  const salaryEstimate = document.getElementById("salaryEstimate");
   const nameView = document.getElementById("staffNameView");
   const phoneView = document.getElementById("staffPhoneView");
   const roleView = document.getElementById("staffRoleView");
@@ -117,6 +130,14 @@ function loadStaffInfo() {
       roleView.value = data.role || "";
       statusView.value = data.status || "";
       box.style.display = "";
+      if (document.getElementById("salaryCheck").checked) {
+        amountInput.value = data.net_salary || 0;
+        salaryEstimate.textContent =
+          `Monthly salary: ₹${Number(data.monthly_salary || 0).toFixed(2)}; ` +
+          `attendance deductions: ₹${Number(data.monthly_deductions || 0).toFixed(2)}; ` +
+          `net payable: ₹${Number(data.net_salary || 0).toFixed(2)}`;
+        salaryEstimate.hidden = false;
+      }
     });
 }
 
@@ -127,6 +148,8 @@ function toggleSalary() {
   const nameInput = document.getElementById("nameInput");
   const amountInput = document.getElementById("amountInput");
   const box = document.getElementById("staffInfoBox");
+  const salaryEstimate = document.getElementById("salaryEstimate");
+  const customerLabel = document.getElementById("customerLabel");
 
   const nameText = document.getElementById("nameText");
   const amountText = document.getElementById("amountText");
@@ -143,6 +166,8 @@ function toggleSalary() {
 
     amountInput.name = "salary_amount";
     amountInput.value = "";
+    salaryEstimate.hidden = true;
+    customerLabel.style.display = "none";
     if (staffNo.value) {
       loadStaffInfo();
     }
@@ -159,13 +184,19 @@ function toggleSalary() {
 
     amountInput.name = "expense_amount";
     amountInput.value = "";
+    salaryEstimate.hidden = true;
+    customerLabel.style.display = "";
     box.style.display = "none";
   }
 }
 
 document.addEventListener("DOMContentLoaded", function () {
   const salaryCheck = document.getElementById("salaryCheck");
-  if (!salaryCheck || !salaryCheck.checked) return;
+  if (!salaryCheck) return;
+  if (!salaryCheck.checked) {
+    toggleSalary();
+    return;
+  }
   const amountInput = document.getElementById("amountInput");
   const amountValue = amountInput.value;
   toggleSalary();

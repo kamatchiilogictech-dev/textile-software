@@ -46,6 +46,22 @@
         Joining date
         <input type="date" name="joining_date" value="{{ joining_date }}" required>
       </label>
+      <label>
+        Today's attendance
+        <select name="attendance_status" required>
+          {% for option in ["Present", "Absent"] %}
+          <option value="{{ option }}" {% if request.form.get('attendance_status', 'Present') == option %}selected{% endif %}>{{ option }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Apply salary deduction</span>
+        <span><input type="checkbox" name="deduction_applied" value="1" {% if request.form.get('deduction_applied') == '1' %}checked{% endif %}> Deduct from monthly salary</span>
+      </label>
+      <label>
+        Deduction amount
+        <input type="number" name="deduction_amount" min="0" step="0.01" value="{{ request.form.get('deduction_amount', '') }}">
+      </label>
     </div>
 
     <label>Status</label>
