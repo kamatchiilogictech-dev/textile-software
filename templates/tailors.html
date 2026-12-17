@@ -4,10 +4,10 @@
 
 <div class="page-head">
   <div>
-    <h1>{{ employee_workspace_label }} Employees</h1>
+    <h1>Staff</h1>
     <!-- <p>Manage staff assignments and availability.</p> -->
   </div>
-  <a href="{{ url_for('tailor_add', workspace=employee_workspace) }}" class="btn primary">+ Add Staff</a>
+  <a href="{{ url_for('tailor_add') }}" class="btn primary">+ Add Staff</a>
 </div>
 
 <section class="card">
@@ -18,14 +18,11 @@
   </div>
 
   {% if tailors %}
-  <div class="list-table staff-table" style="--list-cols: 90px minmax(140px, 1.4fr) 120px 110px 125px 120px 100px 100px 80px;">
+  <div class="list-table staff-table" style="--list-cols: repeat(6, minmax(0, 1fr));">
     <div class="list-row list-head">
       <div>Staff ID</div>
       <div>Name</div>
       <div>Phone</div>
-      <div>Staff Type</div>
-      <div>Initial Salary</div>
-      <div>Joining Date</div>
       <div>Assigned Orders</div>
       <div>Status</div>
       <div>Actions</div>
@@ -38,9 +35,6 @@
       <div>{{ t.tailor_code }}</div>
       <div><strong>{{ t.name }}</strong></div>
       <div>{{ t.phone }}</div>
-      <div>{{ t.staff_type }}</div>
-      <div>&#8377; {{ t.initial_salary|inr(2) }}</div>
-      <div>{{ t.joining_date|dmy if t.joining_date else "-" }}</div>
       <div>{{ t.order_count or 0 }}</div>
       <div><span class="pill">{{ t.status }}</span></div>
       <!-- <div class="list-actions">
@@ -62,15 +56,15 @@
   </button>
 
   <div class="menu-pop">
-    <a class="menu-item" href="{{ url_for('tailor_detail', tailor_id=t.id, workspace=employee_workspace) }}">
+    <a class="menu-item" href="{{ url_for('tailor_detail', tailor_id=t.id) }}">
       <i class="bi bi-eye"></i> View
     </a>
 
-    <a class="menu-item" href="{{ url_for('tailor_edit', tailor_id=t.id, workspace=employee_workspace) }}">
+    <a class="menu-item" href="{{ url_for('tailor_edit', tailor_id=t.id) }}">
       <i class="bi bi-pencil"></i> Edit
     </a>
 
-    <form method="post" action="{{ url_for('tailor_delete', tailor_id=t.id, workspace=employee_workspace) }}">
+    <form method="post" action="{{ url_for('tailor_delete', tailor_id=t.id) }}">
       <button class="menu-item danger" type="submit">
         <i class="bi bi-trash"></i> Delete
       </button>

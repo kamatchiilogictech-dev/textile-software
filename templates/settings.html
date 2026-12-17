@@ -6,28 +6,6 @@
   </div>
 </div>
 
-{% if access_workspaces|length > 1 %}
-<section class="settings-desktop-entry">
-  <span class="settings-access-icon"><i class="bi bi-window-sidebar" aria-hidden="true"></i></span>
-  <span class="settings-desktop-copy"><strong>Desktop</strong><small>Choose which textile workspace appears in the navigation.</small></span>
-  <form method="post" action="{{ url_for('access_control.set_workspace') }}">
-    <input type="hidden" name="csrf_token" value="{{ access_csrf_token }}">
-    <label for="settings-workspace-mode">Desktop</label>
-    <select id="settings-workspace-mode" name="workspace" onchange="this.form.submit()">
-      {% if 'textile' in access_workspaces %}<option value="textile" {% if workspace_mode == 'textile' %}selected{% endif %}>Textile Manufacturing</option>{% endif %}
-      {% if 'showroom' in access_workspaces %}<option value="showroom" {% if workspace_mode == 'showroom' %}selected{% endif %}>Textile Showroom</option>{% endif %}
-      {% if 'textile' in access_workspaces and 'showroom' in access_workspaces %}<option value="both" {% if workspace_mode == 'both' %}selected{% endif %}>Both Workspaces</option>{% endif %}
-    </select>
-  </form>
-</section>
-{% endif %}
-
-<a class="settings-access-entry" href="{{ url_for('access_control.settings') }}">
-  <span class="settings-access-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
-  <span><strong>User Roles &amp; Access</strong><small>Manage users, roles, approvals, branches, and audit history.</small></span>
-  <i class="bi bi-arrow-right" aria-hidden="true"></i>
-</a>
-
 <section class="card settings-card">
   <div class="tabs-bar settings-tabs" role="tablist" aria-label="Settings tabs">
     <button class="tab-chip" type="button" data-tab="data-settings">Data Settings</button>

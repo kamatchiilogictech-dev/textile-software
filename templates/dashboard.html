@@ -144,7 +144,7 @@
     </div>
 
     <div class="dash-row cols-3">
-      <a class="status-card dashboard-card tone-indigo kpi-total-profit link-card" href="{{ url_for('reports', workspace='showroom') }}">
+      <a class="status-card dashboard-card tone-indigo kpi-total-profit link-card" href="{{ url_for('reports') }}">
         <i class="bi bi-graph-up-arrow kpi-hero" aria-hidden="true"></i>
         <div class="status-top">
           <span class="status-title">Total Profit</span>
@@ -153,7 +153,7 @@
         <div class="status-value">&#8377; {{ '%.2f'|format(total_profit) }}</div>
       </a>
 
-      <a class="status-card dashboard-card tone-red kpi-total-expense link-card" href="{{ url_for('reports', type='expenses', workspace='showroom') }}">
+      <a class="status-card dashboard-card tone-red kpi-total-expense link-card" href="{{ url_for('reports', type='expenses') }}">
         <i class="bi bi-cash-stack kpi-hero" aria-hidden="true"></i>
         <div class="status-top">
           <span class="status-title">Total Expense</span>

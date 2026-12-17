@@ -5,7 +5,7 @@
     <h1>{{ tailor.name }} &middot; {{ tailor.tailor_code }}</h1>
     <p>Orders assigned to this tailor.</p>
   </div>
-  <a class="btn ghost js-back-button" href="{{ url_for('tailors', workspace=employee_workspace) }}" data-fallback="{{ url_for('tailors', workspace=employee_workspace) }}">Back</a>
+  <a class="btn ghost js-back-button" href="{{ url_for('tailors') }}" data-fallback="{{ url_for('tailors') }}">Back</a>
 </div>
 
 <div class="customer-detail-grid clean-detail">
@@ -15,9 +15,6 @@
       <div><span>Name</span><strong>{{ tailor.name }}</strong></div>
       <div><span>Phone</span><strong>{{ tailor.phone }}</strong></div>
       <div><span>Role</span><strong>{{ tailor.role or "-" }}</strong></div>
-      <div><span>Staff Type</span><strong>{{ tailor.staff_type }}</strong></div>
-      <div><span>Initial Salary</span><strong>₹ {{ tailor.initial_salary|inr(2) }}</strong></div>
-      <div><span>Joining Date</span><strong>{{ tailor.joining_date|dmy if tailor.joining_date else "-" }}</strong></div>
       <div><span>Status</span><strong>{{ tailor.status }}</strong></div>
       <div><span>Salary</span><strong>₹ {{ '%.2f'|format(salary_total or 0) }}</strong></div>
     </div>

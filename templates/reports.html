@@ -6,7 +6,7 @@
     <h1>Reports</h1>
     <!-- <p>Orders, expenses, inventory & vendor reports</p> -->
   </div>
-  <a class="btn ghost js-back-button" href="{{ url_for('dashboard', workspace=expense_workspace) if expense_workspace == 'showroom' else url_for('textile.dashboard') }}" data-fallback="{{ url_for('dashboard', workspace=expense_workspace) if expense_workspace == 'showroom' else url_for('textile.dashboard') }}">Back</a>
+  <a class="btn ghost js-back-button" href="{{ url_for('dashboard') }}" data-fallback="{{ url_for('dashboard') }}">Back</a>
 </div>
 
 <!-- REPORT FILTER -->
@@ -20,7 +20,7 @@
     <button class="tab-chip" type="button" data-type="vendors">Vendors</button>
   </div>
 
-  <form method="post" action="{{ url_for('reports', workspace=expense_workspace) }}" id="reportFilterForm">
+  <form method="post" action="{{ url_for('reports') }}" id="reportFilterForm">
 
     <!-- hidden report type -->
     <input type="hidden" name="type" id="reportType" value="{{ form_data.get('type', 'orders') if form_data else 'orders' }}">
@@ -208,8 +208,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const downloadTiles = document.querySelectorAll("[data-download-type]");
   const downloadAction = document.getElementById("report-download-action");
   const downloadAllAction = document.getElementById("report-download-all");
-  const pdfActionUrl = "{{ url_for('report_generate', workspace=expense_workspace) }}";
-  const excelActionUrl = "{{ url_for('reports_export_excel', workspace=expense_workspace) }}";
+  const pdfActionUrl = "{{ url_for('report_generate') }}";
+  const excelActionUrl = "{{ url_for('reports_export_excel') }}";
   let selectedDownloadType = "pdf";
 
   const syncPanels = (type) => {

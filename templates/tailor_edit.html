@@ -2,10 +2,10 @@
 {% block content %}
 <div class="page-head">
   <div>
-    <h1>Edit employee - {{ "Textile Manufacturing" if employee_workspace == "textile" else "Textile Showroom" }}</h1>
+    <h1>Edit staff</h1>
     <p>Update staff details and status.</p>
   </div>
-  <a class="btn ghost js-back-button" href="{{ url_for('tailors', workspace=employee_workspace) }}" data-fallback="{{ url_for('tailors', workspace=employee_workspace) }}">Back</a>
+  <a class="btn ghost js-back-button" href="{{ url_for('tailors') }}" data-fallback="{{ url_for('tailors') }}">Back</a>
 </div>
 
 <section class="card">
@@ -20,50 +20,34 @@
       </label>
       <label>
         Staff name
-        <input type="text" name="name" value="{{ request.form.get('name', tailor.name) }}" required>
+        <input type="text" name="name" value="{{ tailor.name }}" required>
       </label>
       <label>
         Staff role
-        <input type="text" name="role" value="{{ request.form.get('role', tailor.role) }}" required>
+        <input type="text" name="role" value="{{ tailor.role }}" required>
       </label>
       <label>
         Phone number
-        <input type="text" name="phone" value="{{ request.form.get('phone', tailor.phone) }}" inputmode="tel" pattern="^\+?[0-9]+$" oninput="this.value=this.value.replace(/[^0-9+]/g,'').replace(/(?!^)\+/g,'');" required>
-      </label>
-      <label>
-        Staff type
-        <select name="staff_type" required>
-          {% for option in staff_types %}
-          <option value="{{ option }}" {% if staff_type == option %}selected{% endif %}>{{ option }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>
-        Initial salary
-        <input type="number" name="initial_salary" min="0" step="0.01" value="{{ initial_salary }}" required>
-      </label>
-      <label>
-        Joining date
-        <input type="date" name="joining_date" value="{{ joining_date }}" required>
+        <input type="text" name="phone" value="{{ tailor.phone }}" inputmode="tel" pattern="^\+?[0-9]+$" oninput="this.value=this.value.replace(/[^0-9+]/g,'').replace(/(?!^)\+/g,'');" required>
       </label>
     </div>
 
     <label>Status</label>
     <div class="radio-group">
       <label>
-        <input type="radio" name="status" value="Active" {% if request.form.get('status', tailor.status) == "Active" %}checked{% endif %}> Active
+        <input type="radio" name="status" value="Active" {% if tailor.status == "Active" %}checked{% endif %}> Active
       </label>
       <label>
-        <input type="radio" name="status" value="Working" {% if request.form.get('status', tailor.status) == "Working" %}checked{% endif %}> Working
+        <input type="radio" name="status" value="Working" {% if tailor.status == "Working" %}checked{% endif %}> Working
       </label>
       <label>
-        <input type="radio" name="status" value="Inactive" {% if request.form.get('status', tailor.status) == "Inactive" %}checked{% endif %}> Inactive
+        <input type="radio" name="status" value="Inactive" {% if tailor.status == "Inactive" %}checked{% endif %}> Inactive
       </label>
     </div>
 
     <div class="actions">
       <button type="submit" class="btn primary">Save changes</button>
-      <a href="{{ url_for('tailors', workspace=employee_workspace) }}" class="btn ghost">Cancel</a>
+      <a href="{{ url_for('tailors') }}" class="btn ghost">Cancel</a>
     </div>
   </form>
 </section>

@@ -3,10 +3,10 @@
 
 <div class="page-head">
   <div>
-    <h1>{{ expense_workspace_label }} Expenses</h1>
+    <h1>Expense </h1>
     <!-- <p>Overall expenses and salary records.</p> -->
   </div>
-  <a href="{{ url_for('expense_add', workspace=expense_workspace) }}" class="btn primary">+ Add Expense</a>
+  <a href="{{ url_for('expense_add') }}" class="btn primary">+ Add Expense</a>
 </div>
 
 <!-- <section class="card income-card">
@@ -46,11 +46,11 @@
 </div>
 
 <div class="tabs-bar" role="tablist" aria-label="Expense tabs">
-  <a href="{{ url_for('expense_dashboard', type='all', workspace=expense_workspace) }}"
+  <a href="{{ url_for('expense_dashboard', type='all') }}"
      class="tab-chip {{ 'active' if filter_type == 'all' else '' }}">All</a>
-  <a href="{{ url_for('expense_dashboard', type='expense', workspace=expense_workspace) }}"
+  <a href="{{ url_for('expense_dashboard', type='expense') }}"
      class="tab-chip {{ 'active' if filter_type == 'expense' else '' }}">Expense</a>
-  <a href="{{ url_for('expense_dashboard', type='salary', workspace=expense_workspace) }}"
+  <a href="{{ url_for('expense_dashboard', type='salary') }}"
      class="tab-chip {{ 'active' if filter_type == 'salary' else '' }}">Salary</a>
 </div>
 
@@ -78,13 +78,13 @@
       <div>{{ e.salary_amount or "-" }}</div>
       <div>{{ e.created_at|date_only }}</div>
       <!-- <div class="list-actions">
-        <a class="icon-action" href="{{ url_for('expense_edit', expense_id=e.id, workspace=expense_workspace) }}" aria-label="View">
+        <a class="icon-action" href="{{ url_for('expense_edit', expense_id=e.id) }}" aria-label="View">
           <i class="bi bi-eye"></i>
         </a>
-        <a class="icon-action primary" href="{{ url_for('expense_edit', expense_id=e.id, workspace=expense_workspace) }}" aria-label="Edit">
+        <a class="icon-action primary" href="{{ url_for('expense_edit', expense_id=e.id) }}" aria-label="Edit">
           <i class="bi bi-pencil"></i>
         </a>
-        <form method="post" action="{{ url_for('expense_delete', expense_id=e.id, workspace=expense_workspace) }}">
+        <form method="post" action="{{ url_for('expense_delete', expense_id=e.id) }}">
           <button class="icon-action danger" type="submit" aria-label="Delete">
             <i class="bi bi-trash"></i>
           </button>
@@ -97,15 +97,15 @@
   </button>
 
   <div class="menu-pop">
-    <a class="menu-item" href="{{ url_for('expense_edit', expense_id=e.id, workspace=expense_workspace) }}">
+    <a class="menu-item" href="{{ url_for('expense_edit', expense_id=e.id) }}">
       <i class="bi bi-eye"></i> View
     </a>
 
-    <a class="menu-item" href="{{ url_for('expense_edit', expense_id=e.id, workspace=expense_workspace) }}">
+    <a class="menu-item" href="{{ url_for('expense_edit', expense_id=e.id) }}">
       <i class="bi bi-pencil"></i> Edit
     </a>
 
-    <form method="post" action="{{ url_for('expense_delete', expense_id=e.id, workspace=expense_workspace) }}">
+    <form method="post" action="{{ url_for('expense_delete', expense_id=e.id) }}">
       <button class="menu-item danger" type="submit">
         <i class="bi bi-trash"></i> Delete
       </button>

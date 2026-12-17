@@ -251,7 +251,7 @@
     <div class="dash-row cols-4">
       
 
-      <a class="status-card tone-profit link-card" href="{{ url_for('reports', workspace='showroom') }}">
+      <a class="status-card tone-profit link-card" href="{{ url_for('reports') }}">
         <div class="status-top">
           <span><i class="bi bi-graph-up-arrow status-top-icon" aria-hidden="true"></i> Total Profit</span>
           <span class="chip">₹</span>
@@ -259,7 +259,7 @@
         <div class="status-value">₹ {{ '%.2f'|format(total_profit) }}</div>
       </a>
 
-      <a class="status-card tone-expense link-card" href="{{ url_for('reports', type='expenses', workspace='showroom') }}">
+      <a class="status-card tone-expense link-card" href="{{ url_for('reports', type='expenses') }}">
         <div class="status-top">
           <span><i class="bi bi-cash-stack status-top-icon" aria-hidden="true"></i> Total Expense</span>
           <span class="chip">₹</span>
@@ -267,7 +267,7 @@
         <div class="status-value">₹ {{ '%.2f'|format(total_loss) }}</div>
       </a>
 
-      <a class="status-card tone-reports link-card" href="{{ url_for('reports', workspace='showroom') }}">
+      <a class="status-card tone-reports link-card" href="{{ url_for('reports') }}">
         <div class="status-top">
           <span><i class="bi bi-file-earmark-bar-graph status-top-icon" aria-hidden="true"></i> Reports</span>
           <span class="chip">Files</span>
