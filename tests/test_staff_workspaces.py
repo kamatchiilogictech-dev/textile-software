@@ -58,7 +58,29 @@ class SalaryDatabase(RecordingDatabase):
                 "initial_salary": Decimal("12500"),
             }])
         if "FROM staff_attendance" in query:
-            return RecordingCursor([{"total": Decimal("750")}])
+            return RecordingCursor([{
+                "marked_days": 3,
+                "present_days": 2,
+                "deductions": Decimal("750"),
+            }])
+        return RecordingCursor()
+
+
+class EmployeeEditDatabase(RecordingDatabase):
+    def execute(self, query, params=()):
+        self.statements.append((query, params))
+        if "SELECT * FROM tailors WHERE id = ?" in query:
+            return RecordingCursor([{
+                "id": 17,
+                "tailor_code": "OP017",
+                "name": "Asha",
+                "role": "Operator",
+                "phone": "9876543210",
+                "status": "Active",
+                "staff_type": "Full Time",
+                "initial_salary": Decimal("12500"),
+                "joining_date": date(2026, 1, 15),
+            }])
         return RecordingCursor()
 
 
@@ -111,17 +133,7 @@ class StaffWorkspaceTests(unittest.TestCase):
             Decimal("12500.50"),
             date(2026, 1, 15),
         ))
-        attendance_insert = next(
-            (query, params)
-            for query, params in database.statements
-            if "INSERT INTO staff_attendance" in query
-        )
-        self.assertIn("staff_id, attendance_date, status", attendance_insert[0])
-        self.assertEqual(attendance_insert[1][0], 17)
-        self.assertEqual(
-            attendance_insert[1][2:],
-            ("Absent", True, Decimal("250.00")),
-        )
+        self.assertFalse(any("INSERT INTO staff_attendance" in query for query, _ in database.statements))
         self.assertIn("workspace=textile", response.headers["Location"])
 
     def test_attendance_save_is_workspace_scoped_and_stores_deduction(self):
@@ -165,8 +177,27 @@ class StaffWorkspaceTests(unittest.TestCase):
 
         self.assertEqual(response["monthly_salary"], 12500)
         self.assertEqual(response["monthly_deductions"], 750)
-        self.assertEqual(response["net_salary"], 11750)
+        self.assertEqual(response["attendance_percentage"], 66.67)
+        self.assertEqual(response["net_salary"], 7583.33)
         self.assertEqual(database.statements[0][1], ("OP001", "textile"))
+
+    def test_staff_compensation_is_prorated_by_present_days(self):
+        compensation = app_module.staff_compensation(
+            Decimal("10000"),
+            {"marked_days": 4, "present_days": 3, "deductions": Decimal("500")},
+        )
+
+        self.assertEqual(compensation["attendance_percentage"], 75)
+        self.assertEqual(compensation["final_salary"], Decimal("7000.00"))
+
+    def test_staff_without_attendance_keeps_base_salary_until_attendance_is_recorded(self):
+        compensation = app_module.staff_compensation(
+            Decimal("10000"),
+            {"marked_days": 0, "present_days": 0, "deductions": 0},
+        )
+
+        self.assertIsNone(compensation["attendance_percentage"])
+        self.assertEqual(compensation["final_salary"], Decimal("10000.00"))
 
     def test_employee_detail_cannot_read_other_workspace_record(self):
         database = RecordingDatabase()
@@ -180,6 +211,46 @@ class StaffWorkspaceTests(unittest.TestCase):
         query, params = database.statements[0]
         self.assertIn("id = ? AND workspace = ?", query)
         self.assertEqual(params, (17, "textile"))
+
+    def test_employee_delete_removes_its_attendance_before_deleting_profile(self):
+        database = RecordingDatabase()
+        with patch.object(app_module, "get_db", return_value=database):
+            with app_module.app.test_request_context(
+                "/tailors/delete/17?workspace=textile", method="POST"
+            ):
+                response = app_module.tailor_delete(17)
+
+        self.assertIn("DELETE a", database.statements[0][0])
+        self.assertEqual(database.statements[0][1], (17, "textile"))
+        self.assertIn("DELETE FROM tailors", database.statements[1][0])
+        self.assertEqual(database.statements[1][1], (17, "textile"))
+        self.assertIn("workspace=textile", response.headers["Location"])
+
+    def test_role_change_keeps_salary_records_linked_to_employee(self):
+        database = EmployeeEditDatabase()
+        with patch.object(app_module, "get_db", return_value=database):
+            with app_module.app.test_request_context(
+                "/tailors/edit/17?workspace=textile",
+                method="POST",
+                data={
+                    "name": "Asha",
+                    "role": "Manager",
+                    "phone": "9876543210",
+                    "status": "Active",
+                    "staff_type": "Full Time",
+                    "initial_salary": "12500",
+                    "joining_date": "2026-01-15",
+                },
+            ):
+                response = app_module.tailor_edit(17)
+
+        salary_update = next(
+            (query, params)
+            for query, params in database.statements
+            if "UPDATE salaries SET staff_no" in query
+        )
+        self.assertEqual(salary_update[1], ("M001", "OP017"))
+        self.assertIn("workspace=textile", response.headers["Location"])
 
     def test_staff_form_rejects_negative_salary(self):
         form = {

@@ -27,14 +27,15 @@
         Amount
         <input type="number" step="0.01" name="expense_amount" value="{{ expense.amount }}" required>
       </label>
-      <label id="customerLabelEdit" {% if salary %}style="display:none;"{% endif %}>
-        Customer
-        <select name="customer_name">
-          <option value="">-- Select customer (optional) --</option>
-          {% for customer_name in customer_names %}
-          <option value="{{ customer_name }}" {% if selected_customer_name == customer_name %}selected{% endif %}>{{ customer_name }}</option>
+      <label id="vendorLabelEdit" {% if salary %}style="display:none;"{% endif %}>
+        Paid To / Vendor Name
+        <select name="paid_to" class="filter-input">
+          <option value="">-- Select vendor (optional) --</option>
+          {% for vendor_name in vendor_names %}
+          <option value="{{ vendor_name }}" {% if selected_paid_to == vendor_name %}selected{% endif %}>{{ vendor_name }}</option>
           {% endfor %}
         </select>
+        {% if not vendor_names %}<small class="muted">No vendors available. <a href="{{ url_for('vendors_add') }}">Add a vendor</a> first.</small>{% endif %}
       </label>
       <label>
         Staff no

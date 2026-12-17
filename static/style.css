@@ -4509,26 +4509,32 @@ textarea {
 .nav-submenu {
   display: grid;
   gap: 0.25rem;
-  margin: 0.2rem 0 0.45rem;
-  padding-left: 2.1rem;
+  margin: 0.2rem 0.45rem 0.45rem 0.75rem;
+  padding: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 10px;
+  background: #f3f8ff;
 }
 
 .nav-subitem {
-  color: rgba(255, 255, 255, 0.82);
+  display: block;
+  color: #17365d;
   font-weight: 600;
   font-size: 0.88rem;
   border-radius: 8px;
   padding: 0.42rem 0.6rem;
+  text-decoration: none;
   transition: background 0.2s ease, color 0.2s ease;
 }
 
-.nav-subitem:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+.nav-subitem:hover,
+.nav-subitem:focus-visible {
+  background: #dceeff;
+  color: #124e88;
 }
 
 .nav-subitem.active {
-  background: #1e293b;
+  background: #1e63ff;
   color: #ffffff;
 }
 

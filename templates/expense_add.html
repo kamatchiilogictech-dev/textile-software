@@ -81,14 +81,15 @@
               required>
         <small id="salaryEstimate" class="muted" hidden></small>
       </label>
-      <label id="customerLabel">
-        Customer
-        <select name="customer_name" id="customerSelect">
-          <option value="">-- Select customer (optional) --</option>
-          {% for customer_name in customer_names %}
-          <option value="{{ customer_name }}" {% if selected_customer_name == customer_name %}selected{% endif %}>{{ customer_name }}</option>
+      <label id="vendorLabel">
+        Paid To / Vendor Name
+        <select name="paid_to" id="vendorSelect" class="filter-input">
+          <option value="">-- Select vendor (optional) --</option>
+          {% for vendor_name in vendor_names %}
+          <option value="{{ vendor_name }}" {% if selected_paid_to == vendor_name %}selected{% endif %}>{{ vendor_name }}</option>
           {% endfor %}
         </select>
+        {% if not vendor_names %}<small class="muted">No vendors available. <a href="{{ url_for('vendors_add') }}">Add a vendor</a> first.</small>{% endif %}
       </label>
     </div>
 
@@ -104,7 +105,6 @@ function loadStaffInfo() {
   const nameInput = document.getElementById("nameInput");
   const amountInput = document.getElementById("amountInput");
   const box = document.getElementById("staffInfoBox");
-  const customerLabel = document.getElementById("customerLabel");
   const salaryEstimate = document.getElementById("salaryEstimate");
   const nameView = document.getElementById("staffNameView");
   const phoneView = document.getElementById("staffPhoneView");
@@ -132,10 +132,13 @@ function loadStaffInfo() {
       box.style.display = "";
       if (document.getElementById("salaryCheck").checked) {
         amountInput.value = data.net_salary || 0;
+        const attendanceText = data.attendance_percentage === null
+          ? "Attendance not recorded"
+          : `Attendance: ${Number(data.attendance_percentage).toFixed(2)}%`;
         salaryEstimate.textContent =
-          `Monthly salary: ₹${Number(data.monthly_salary || 0).toFixed(2)}; ` +
-          `attendance deductions: ₹${Number(data.monthly_deductions || 0).toFixed(2)}; ` +
-          `net payable: ₹${Number(data.net_salary || 0).toFixed(2)}`;
+          `${attendanceText}; monthly salary: ₹${Number(data.monthly_salary || 0).toFixed(2)}; ` +
+          `additional deductions: ₹${Number(data.monthly_deductions || 0).toFixed(2)}; ` +
+          `final payable: ₹${Number(data.net_salary || 0).toFixed(2)}`;
         salaryEstimate.hidden = false;
       }
     });
@@ -149,7 +152,7 @@ function toggleSalary() {
   const amountInput = document.getElementById("amountInput");
   const box = document.getElementById("staffInfoBox");
   const salaryEstimate = document.getElementById("salaryEstimate");
-  const customerLabel = document.getElementById("customerLabel");
+  const vendorLabel = document.getElementById("vendorLabel");
 
   const nameText = document.getElementById("nameText");
   const amountText = document.getElementById("amountText");
@@ -167,7 +170,7 @@ function toggleSalary() {
     amountInput.name = "salary_amount";
     amountInput.value = "";
     salaryEstimate.hidden = true;
-    customerLabel.style.display = "none";
+    vendorLabel.style.display = "none";
     if (staffNo.value) {
       loadStaffInfo();
     }
@@ -185,7 +188,7 @@ function toggleSalary() {
     amountInput.name = "expense_amount";
     amountInput.value = "";
     salaryEstimate.hidden = true;
-    customerLabel.style.display = "";
+    vendorLabel.style.display = "";
     box.style.display = "none";
   }
 }

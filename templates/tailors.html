@@ -18,31 +18,31 @@
   </div>
 
   {% if tailors %}
-  <div class="list-table staff-table" style="--list-cols: 90px minmax(140px, 1.4fr) 120px 110px 125px 120px 100px 100px 80px;">
+  <div class="list-table staff-table" style="--list-cols: 90px minmax(130px,1.3fr) minmax(110px,1fr) 100px minmax(140px,1.2fr) 110px 110px 120px 80px;">
     <div class="list-row list-head">
-      <div>Staff ID</div>
+      <div>Employee ID</div>
       <div>Name</div>
-      <div>Phone</div>
+      <div>Role</div>
       <div>Staff Type</div>
-      <div>Initial Salary</div>
-      <div>Joining Date</div>
-      <div>Assigned Orders</div>
-      <div>Status</div>
+      <div>Division</div>
+      <div>Attendance % ({{ attendance_month }})</div>
+      <div>Salary</div>
+      <div>Final Salary</div>
       <div>Actions</div>
     </div>
     {% for t in tailors %}
     <div
       class="list-row"
-      data-search="{{ ((t.tailor_code or '') ~ ' ' ~ (t.name or '') ~ ' ' ~ (t.phone or ''))|lower }}"
+      data-search="{{ ((t.tailor_code or '') ~ ' ' ~ (t.name or '') ~ ' ' ~ (t.role or ''))|lower }}"
     >
       <div>{{ t.tailor_code }}</div>
       <div><strong>{{ t.name }}</strong></div>
-      <div>{{ t.phone }}</div>
+      <div>{{ t.role }}</div>
       <div>{{ t.staff_type }}</div>
+      <div>{{ employee_workspace_label }}</div>
+      <div>{{ '%.2f'|format(t.attendance_percentage) ~ '%' if t.attendance_percentage is not none else '—' }}</div>
       <div>&#8377; {{ t.initial_salary|inr(2) }}</div>
-      <div>{{ t.joining_date|dmy if t.joining_date else "-" }}</div>
-      <div>{{ t.order_count or 0 }}</div>
-      <div><span class="pill">{{ t.status }}</span></div>
+      <div>&#8377; {{ t.final_salary|inr(2) }}</div>
       <!-- <div class="list-actions">
         <a class="icon-action" href="{{ url_for('tailor_detail', tailor_id=t.id) }}" aria-label="View">
           <i class="bi bi-eye"></i>
