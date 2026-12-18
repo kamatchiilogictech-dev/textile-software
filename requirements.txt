@@ -5,3 +5,7 @@ dotenv
 pyodbc
 pywin32
 waitress
+groq
+openpyxl
+pytest
+playwright

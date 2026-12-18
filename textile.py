@@ -15,17 +15,29 @@ any /textile/* page. Suppliers re-use the existing `vendors` table.
 """
 from __future__ import annotations
 
+import difflib
+import json
 import os
 import re
+import tempfile
+import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, redirect, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
+from groq import Groq
 
 bp = Blueprint("textile", __name__, url_prefix="/textile")
 
+SKIPPED_DEDUCTIONS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SKIPPED_DEDUCTIONS.md")
+
 _get_db = None
 _tables_ready = False
+
+# In-memory cache of AI-parsed sales orders keyed by parse_id.
+# NOTE: NOT safe for multi-worker deployments (each worker has its own memory);
+# replace with Redis or DB-backed storage if scaling beyond a single process.
+_parse_cache: dict[str, dict] = {}
 
 GST_PERCENT = 5  # GST on fabric; used for the "Tax Collected" dashboard card.
 
@@ -289,6 +301,15 @@ def _next_seq(conn, table: str, column: str, pattern: str) -> int:
     return best + 1
 
 
+def _next_sales_order_no(conn) -> str:
+    n = _next_seq(conn, "tx_sales_orders", "order_no", r"(\d+)$")
+    return f"SO-{max(n, 1001)}"
+
+
+def _normalize_phone(raw_phone) -> str:
+    return re.sub(r"\D", "", str(raw_phone or ""))
+
+
 # --------------------------------------------------------------------------- #
 # Sales orders
 # --------------------------------------------------------------------------- #
@@ -346,21 +367,28 @@ def _sales_form(order_id: int | None):
         if not error:
             total = sum(i["amount"] for i in new_items)
             if order_id:
+                old_items = conn.execute(
+                    "SELECT product, qty, matched_product_id FROM tx_sales_items WHERE order_id = ?",
+                    (order_id,),
+                ).fetchall()
+                if (order["status"] or "") != "Cancelled":
+                    _restore_stock_for_items(conn, old_items)
                 conn.execute("UPDATE tx_sales_orders SET customer_name=?, order_date=?, status=?, total_amount=? WHERE id=?",
                              (customer, odate, status, total, order_id))
                 conn.execute("DELETE FROM tx_sales_items WHERE order_id = ?", (order_id,))
                 oid = order_id
             else:
-                n = _next_seq(conn, "tx_sales_orders", "order_no", r"(\d+)$")
-                order_no = f"SO-{max(n, 1001)}"
+                order_no = _next_sales_order_no(conn)
                 cur = conn.execute("INSERT INTO tx_sales_orders (order_no, customer_name, order_date, total_amount, status) "
                                    "VALUES (?,?,?,?,?)", (order_no, customer, odate, total, status))
                 oid = cur.lastrowid
             for it in new_items:
-                conn.execute("INSERT INTO tx_sales_items (order_id, product, qty, rate, amount) VALUES (?,?,?,?,?)",
-                             (oid, it["product"], it["qty"], it["rate"], it["amount"]))
+                conn.execute("INSERT INTO tx_sales_items (order_id, product, qty, rate, amount, matched_product_id) VALUES (?,?,?,?,?,?)",
+                             (oid, it["product"], it["qty"], it["rate"], it["amount"], it.get("matched_product_id")))
+            skipped = _deduct_stock_for_items(conn, new_items) if status != "Cancelled" else []
             conn.commit()
             conn.close()
+            _log_skipped_deductions(oid, skipped)
             return redirect(url_for("textile.sales_list"))
         items = new_items
 
@@ -368,8 +396,7 @@ def _sales_form(order_id: int | None):
     customers = conn.execute("SELECT DISTINCT customer_name FROM tx_sales_orders ORDER BY customer_name").fetchall()
     next_no = None
     if not order_id:
-        n = _next_seq(conn, "tx_sales_orders", "order_no", r"(\d+)$")
-        next_no = f"SO-{max(n, 1001)}"
+        next_no = _next_sales_order_no(conn)
     conn.close()
     return render_template("tx_sales_form.html", title="Sales Order", order=order, items=items, error=error,
                            products=products, customers=customers, statuses=SALES_STATUSES,
@@ -420,6 +447,486 @@ def sales_delete(order_id):
     return redirect(url_for("textile.sales_list"))
 
 
+def resolve_matches(parsed: dict, conn) -> dict:
+    """Enrich a parsed order dict with customer, product, and rate matches (read-only)."""
+    phone_digits = _normalize_phone(parsed.get("customer_phone"))
+
+    matched_customer: dict = {"id": None, "matched": False}
+    prior_items: list = []
+
+    if phone_digits:
+        cust_row = conn.execute(
+            "SELECT id, name FROM customers WHERE phone = ?",
+            (phone_digits,),
+        ).fetchone()
+        if cust_row:
+            parsed["customer_name"] = cust_row["name"]
+            matched_customer = {
+                "id": cust_row["id"],
+                "name": cust_row["name"],
+                "matched": True,
+            }
+            prior_items = conn.execute(
+                "SELECT i.product, i.rate, i.matched_product_id "
+                "FROM tx_sales_items i "
+                "JOIN tx_sales_orders o ON o.id = i.order_id "
+                "WHERE o.customer_id = ? "
+                "ORDER BY o.order_date DESC, o.id DESC, i.id DESC",
+                (cust_row["id"],),
+            ).fetchall()
+
+    products = conn.execute(
+        "SELECT id, name, fabric_type, color, uom, rate "
+        "FROM tx_products WHERE is_deleted = 0"
+    ).fetchall()
+    products_by_id = {p["id"]: p for p in products}
+
+    enriched_items = []
+    for item in parsed.get("line_items") or []:
+        fabric_type = (item.get("fabric_type") or "").strip()
+        color = (item.get("color") or "").strip()
+        query_str = f"{fabric_type} {color}".strip().lower()
+
+        best_ratio = 0.0
+        best_prod = None
+        for prod in products:
+            prod_fc = f"{prod['fabric_type'] or ''} {prod['color'] or ''}".strip().lower()
+            prod_name = (prod["name"] or "").strip().lower()
+            r_fc = difflib.SequenceMatcher(None, query_str, prod_fc).ratio() if prod_fc else 0.0
+            r_name = difflib.SequenceMatcher(None, query_str, prod_name).ratio() if prod_name else 0.0
+            ratio = max(r_fc, r_name)
+            if ratio > best_ratio:
+                best_ratio = ratio
+                best_prod = prod
+
+        confidence = round(best_ratio, 4)
+        if best_prod is not None and best_ratio > 0.7:
+            matched_product_id = best_prod["id"]
+            matched_product_name = best_prod["name"]
+            needs_review = False
+        else:
+            matched_product_id = None
+            matched_product_name = None
+            needs_review = True
+
+        # Rate resolution priority:
+        # 1. Prior order for this customer with same matched_product_id or fabric_type
+        # 2. LLM-extracted numeric rate_hint
+        # 3. Matched product catalog default rate
+        # 4. 0 (manual entry required)
+        prior_rate = None
+        if matched_customer["matched"] and prior_items:
+            target_ft = (
+                (best_prod["fabric_type"] or "").strip().lower()
+                if matched_product_id is not None and best_prod["fabric_type"]
+                else fabric_type.lower()
+            )
+            for p_item in prior_items:
+                p_pid = p_item["matched_product_id"]
+                if matched_product_id is not None and p_pid == matched_product_id:
+                    prior_rate = _f(p_item["rate"])
+                    break
+                p_prod = products_by_id.get(p_pid) if p_pid is not None else None
+                p_ft = (p_prod["fabric_type"] or "").strip().lower() if p_prod else ""
+                p_name = (p_item["product"] or "").strip().lower()
+                if target_ft and (p_ft == target_ft or target_ft in p_name):
+                    prior_rate = _f(p_item["rate"])
+                    break
+
+        rate_hint = item.get("rate_hint")
+        if prior_rate is not None:
+            rate = prior_rate
+            rate_source = "last_order"
+        elif isinstance(rate_hint, (int, float)) and not isinstance(rate_hint, bool):
+            rate = float(rate_hint)
+            rate_source = "llm_extracted"
+        elif matched_product_id is not None:
+            rate = _f(best_prod["rate"])
+            rate_source = "catalog_default"
+        else:
+            rate = 0
+            rate_source = "none"
+
+        enriched_items.append({
+            **item,
+            "matched_product_id": matched_product_id,
+            "matched_product_name": matched_product_name,
+            "match_confidence": confidence,
+            "needs_review": needs_review,
+            "rate": rate,
+            "rate_source": rate_source,
+        })
+
+    return {
+        **parsed,
+        "matched_customer": matched_customer,
+        "line_items": enriched_items,
+    }
+
+
+@bp.route("/sales/parse", methods=["POST"])
+def sales_parse():
+    payload = request.get_json(silent=True) or {}
+    raw_text = payload.get("raw_text")
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        return jsonify({"error": "raw_text is required and must be a non-empty string."}), 400
+
+    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if not api_key:
+        return jsonify({"error": "GROQ_API_KEY is not configured."}), 500
+
+    system_prompt = (
+        "You are a textile ERP order extraction assistant. "
+        f"Today's date is {date.today().isoformat()}. "
+        "Extract the sales order details from the user's WhatsApp/email message and return STRICT JSON ONLY "
+        "(no markdown, no code fences, no prose) with this exact shape:\n"
+        "{\n"
+        '  "customer_name": string or null,\n'
+        '  "customer_phone": string or null (digits only, strip spaces, dashes, and leading +91),\n'
+        '  "delivery_date": string (ISO YYYY-MM-DD) or null,\n'
+        '  "line_items": [\n'
+        "    {\n"
+        '      "fabric_type": string,\n'
+        '      "color": string or null,\n'
+        '      "qty": number,\n'
+        '      "uom": string (default "mts" if unclear),\n'
+        '      "rate_hint": number or "same_as_last" or null\n'
+        "    }\n"
+        "  ]\n"
+        "}\n"
+        "If a field is not mentioned, use null (or [] for line_items if none found). "
+        "Never include extra top-level keys."
+    )
+
+    try:
+        client = Groq(api_key=api_key)
+        completion = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": raw_text.strip()},
+            ],
+            temperature=0,
+            response_format={"type": "json_object"},
+        )
+        raw_response = completion.choices[0].message.content or ""
+    except Exception as exc:
+        return jsonify({"error": f"Groq API request failed: {exc}"}), 500
+
+    try:
+        parsed = json.loads(raw_response)
+        if not isinstance(parsed, dict):
+            raise ValueError("Top-level JSON must be an object")
+
+        required_top = ("customer_name", "customer_phone", "delivery_date", "line_items")
+        if any(k not in parsed for k in required_top):
+            raise ValueError("Missing required top-level keys")
+
+        line_items = parsed["line_items"]
+        if not isinstance(line_items, list):
+            raise ValueError("line_items must be a list")
+
+        normalized_items = []
+        for item in line_items:
+            if not isinstance(item, dict):
+                raise ValueError("Each line item must be an object")
+            fabric_type = item.get("fabric_type")
+            qty = item.get("qty")
+            if not isinstance(fabric_type, str) or not fabric_type.strip():
+                raise ValueError("line_item missing fabric_type")
+            if isinstance(qty, bool) or not isinstance(qty, (int, float)):
+                raise ValueError("line_item missing numeric qty")
+            uom = item.get("uom")
+            if not isinstance(uom, str) or not uom.strip():
+                uom = "mts"
+            normalized_items.append({
+                "fabric_type": fabric_type.strip(),
+                "color": item.get("color"),
+                "qty": qty,
+                "uom": uom.strip(),
+                "rate_hint": item.get("rate_hint"),
+            })
+
+        result = {
+            "customer_name": parsed["customer_name"],
+            "customer_phone": parsed["customer_phone"],
+            "delivery_date": parsed["delivery_date"],
+            "line_items": normalized_items,
+        }
+    except Exception:
+        return jsonify({"error": "parse_failed", "raw_response": raw_response}), 422
+
+    conn = db()
+    try:
+        enriched = resolve_matches(result, conn)
+    finally:
+        conn.close()
+
+    parse_id = str(uuid.uuid4())
+    _parse_cache[parse_id] = enriched
+    return jsonify({"parse_id": parse_id, **enriched}), 200
+
+
+ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".ogg", ".wav", ".m4a", ".webm"}
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
+
+
+def _normalize_transcript(raw_text: str, client: Groq) -> str:
+    """Translate a textile order transcript without dropping order details."""
+    if not raw_text or not raw_text.strip():
+        return ""
+    completion = client.chat.completions.create(
+        model="openai/gpt-oss-20b",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "Translate this Tamil/Tanglish textile sales-order transcript into clear English. "
+                    "Translate every spoken sentence; never summarize, shorten, or omit details. "
+                    "Preserve the order and every customer name, phone number, quantity, unit, "
+                    "fabric, color, rate, and date exactly as spoken. Keep unclear words as spoken "
+                    "and mark them [unclear]; do not guess or invent details. "
+                    "Output only the complete translated transcript."
+                ),
+            },
+            {"role": "user", "content": raw_text.strip()},
+        ],
+        temperature=0,
+    )
+    return (completion.choices[0].message.content or "").strip()
+
+
+@bp.route("/sales/transcribe", methods=["POST"])
+def sales_transcribe():
+    audio_file = request.files.get("file") or request.files.get("audio")
+    if not audio_file or not (audio_file.filename or "").strip():
+        return jsonify({"error": "Audio file is required."}), 400
+
+    ext = os.path.splitext(audio_file.filename)[1].lower()
+    if ext not in ALLOWED_AUDIO_EXTENSIONS:
+        return jsonify({
+            "error": "Unsupported audio format. Allowed: .mp3, .ogg, .wav, .m4a, .webm"
+        }), 400
+
+    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if not api_key:
+        return jsonify({"error": "GROQ_API_KEY is not configured."}), 500
+
+    tmp_path = None
+    try:
+        fd, tmp_path = tempfile.mkstemp(suffix=ext, prefix="qo_voice_")
+        os.close(fd)
+        audio_file.save(tmp_path)
+
+        size = os.path.getsize(tmp_path)
+        if size == 0:
+            return jsonify({"error": "Uploaded audio file is empty."}), 400
+        if size > MAX_AUDIO_BYTES:
+            return jsonify({"error": "Audio file exceeds 25 MB limit."}), 400
+
+        client = Groq(api_key=api_key)
+        with open(tmp_path, "rb") as fh:
+            result = client.audio.transcriptions.create(
+                file=(os.path.basename(tmp_path), fh),
+                model="whisper-large-v3",
+                language="ta",
+                prompt=(
+                    "Tamil, Tanglish, and English textile sales order. Transcribe every spoken detail; "
+                    "do not summarize or translate. Preserve names, phone numbers, quantities, units, "
+                    "fabric types, colors, rates, and dates. Textile terms include cotton, denim, silk, "
+                    "linen, velvet (காட்டன், டெனிம், சில்க், லினன், வெல்வெட்)."
+                ),
+                response_format="json",
+            )
+        raw_transcript = (getattr(result, "text", None) or "").strip()
+        if not raw_transcript:
+            return jsonify({
+                "error": "No usable speech was detected in the audio. Please try another recording or type the order manually.",
+                "transcript": "",
+                "raw_transcript": "",
+                "normalization_incomplete": True,
+            }), 422
+
+        try:
+            transcript = _normalize_transcript(raw_transcript, client)
+        except Exception as norm_exc:
+            return jsonify({
+                "error": f"Transcript normalization failed ({norm_exc}). You can inspect and use the original ASR transcript below.",
+                "transcript": "",
+                "raw_transcript": raw_transcript,
+                "normalization_incomplete": True,
+            }), 422
+
+        if not transcript:
+            return jsonify({
+                "error": "Transcript normalization returned empty text. You can inspect and use the original ASR transcript below.",
+                "transcript": "",
+                "raw_transcript": raw_transcript,
+                "normalization_incomplete": True,
+            }), 422
+
+        normalization_incomplete = (
+            len(raw_transcript) >= 80
+            and len(transcript) < max(30, int(len(raw_transcript) * 0.25))
+        )
+        payload = {
+            "transcript": transcript,
+            "raw_transcript": raw_transcript,
+            "normalization_incomplete": normalization_incomplete,
+        }
+        if normalization_incomplete:
+            payload["warning"] = (
+                "Normalized transcript is much shorter than the original ASR transcript. "
+                "Please review it or switch to the original ASR transcript."
+            )
+        return jsonify(payload), 200
+    except Exception as exc:
+        return jsonify({"error": f"Groq transcription failed: {exc}"}), 500
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
+@bp.route("/sales/confirm", methods=["POST"])
+def sales_confirm():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Invalid JSON payload."}), 400
+
+    raw_name = payload.get("customer_name")
+    customer_name = raw_name.strip() if isinstance(raw_name, str) else ""
+    if not customer_name:
+        return jsonify({"error": "customer_name is required and must be non-empty."}), 400
+
+    raw_phone = payload.get("customer_phone")
+    if raw_phone is None or isinstance(raw_phone, bool) or not isinstance(raw_phone, (str, int)):
+        return jsonify({"error": "customer_phone is required."}), 400
+    phone_digits = _normalize_phone(raw_phone)
+    if not phone_digits:
+        return jsonify({"error": "customer_phone must contain digits."}), 400
+
+    raw_customer_id = payload.get("customer_id")
+    if raw_customer_id is not None:
+        if isinstance(raw_customer_id, bool) or not isinstance(raw_customer_id, int):
+            return jsonify({"error": "customer_id must be an integer or null."}), 400
+
+    raw_items = payload.get("line_items")
+    if not isinstance(raw_items, list) or not raw_items:
+        return jsonify({"error": "line_items must be a non-empty array."}), 400
+
+    prepared_items = []
+    for idx, item in enumerate(raw_items):
+        if not isinstance(item, dict):
+            return jsonify({"error": f"line_items[{idx}] must be an object."}), 400
+
+        raw_fabric = item.get("fabric_type")
+        fabric_type = raw_fabric.strip() if isinstance(raw_fabric, str) else ""
+        if not fabric_type:
+            return jsonify({"error": f"line_items[{idx}].fabric_type is required."}), 400
+
+        qty = item.get("qty")
+        if isinstance(qty, bool) or not isinstance(qty, (int, float)) or qty <= 0:
+            return jsonify({"error": f"line_items[{idx}].qty must be > 0."}), 400
+
+        rate = item.get("rate")
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or rate < 0:
+            return jsonify({"error": f"line_items[{idx}].rate must be >= 0."}), 400
+
+        raw_uom = item.get("uom")
+        uom = raw_uom.strip() if isinstance(raw_uom, str) else ""
+        if not uom:
+            return jsonify({"error": f"line_items[{idx}].uom is required."}), 400
+
+        raw_color = item.get("color")
+        color = raw_color.strip() if isinstance(raw_color, str) else ""
+        product_label = f"{fabric_type} {color}".strip() if color else fabric_type
+
+        matched_product_id = item.get("matched_product_id")
+        if matched_product_id is not None and (
+            isinstance(matched_product_id, bool) or not isinstance(matched_product_id, int)
+        ):
+            return jsonify({"error": f"line_items[{idx}].matched_product_id must be an integer or null."}), 400
+
+        qty_d = _dec(qty)
+        rate_d = _dec(rate)
+        amount_d = (qty_d * rate_d).quantize(Decimal("0.01"))
+        prepared_items.append({
+            "product": product_label,
+            "qty": qty_d,
+            "rate": rate_d,
+            "amount": amount_d,
+            "matched_product_id": matched_product_id,
+        })
+
+    total_amount = sum((it["amount"] for it in prepared_items), Decimal("0.00"))
+    now_ts = datetime.now()
+    today_date = date.today()
+
+    conn = db()
+    try:
+        customer_id = raw_customer_id
+        if customer_id is None:
+            existing_cust = conn.execute(
+                "SELECT id FROM customers WHERE phone = ?",
+                (phone_digits,),
+            ).fetchone()
+            if existing_cust:
+                customer_id = int(existing_cust["id"])
+            else:
+                code_row = conn.execute(
+                    "SELECT ISNULL(MAX(TRY_CAST(customer_code AS INT)), 0) + 1 AS next_code FROM customers"
+                ).fetchone()
+                next_code = str(int(code_row["next_code"] if code_row and code_row["next_code"] else 1))
+                cust_cur = conn.execute(
+                    "INSERT INTO customers (customer_code, name, phone, created_at) VALUES (?, ?, ?, ?)",
+                    (next_code, customer_name, phone_digits, now_ts),
+                )
+                if cust_cur.lastrowid is None:
+                    raise RuntimeError("Customer insert failed: could not read SCOPE_IDENTITY().")
+                customer_id = int(cust_cur.lastrowid)
+
+        order_no = _next_sales_order_no(conn)
+        order_cur = conn.execute(
+            "INSERT INTO tx_sales_orders "
+            "(order_no, customer_name, order_date, total_amount, status, created_at, customer_id, customer_phone, source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (order_no, customer_name, today_date, total_amount, "Pending", now_ts, customer_id, phone_digits, "ai_parsed"),
+        )
+        if order_cur.lastrowid is None:
+            raise RuntimeError("Order insert failed: could not read SCOPE_IDENTITY().")
+        order_id = int(order_cur.lastrowid)
+
+        for it in prepared_items:
+            conn.execute(
+                "INSERT INTO tx_sales_items (order_id, product, qty, rate, amount, matched_product_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (order_id, it["product"], it["qty"], it["rate"], it["amount"], it["matched_product_id"]),
+            )
+
+        skipped_deductions = _deduct_stock_for_items(conn, prepared_items)
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        return jsonify({"error": f"Failed to persist order: {exc}"}), 500
+    finally:
+        conn.close()
+
+    _log_skipped_deductions(order_id, skipped_deductions)
+
+    return jsonify({
+        "ok": True,
+        "order_id": order_id,
+        "order_no": order_no,
+        "customer_id": customer_id,
+        "total_amount": float(total_amount),
+        "status": "Pending",
+        "redirect_url": url_for("textile.sales_list"),
+    }), 201
+
+
 # --------------------------------------------------------------------------- #
 # Purchase orders
 # --------------------------------------------------------------------------- #
@@ -467,6 +974,56 @@ def purchase_new():
     return render_template("tx_purchase_form.html", title="Purchase Order", vendors=vendors, po_no=po_no,
                            items=items, error=error, uoms=UOMS, today=date.today().isoformat(),
                            sel_vendor=request.form.get("vendor_id", ""))
+
+
+def _deduct_stock_for_items(conn, items: list[dict]) -> list[dict]:
+    """Deduct sold qty from tx_products.stock_qty when matched_product_id is present."""
+    skipped: list[dict] = []
+    for it in items:
+        pid = it.get("matched_product_id")
+        if pid is not None:
+            conn.execute(
+                "UPDATE tx_products SET stock_qty = ISNULL(stock_qty, 0) - ? WHERE id = ? AND is_deleted = 0",
+                (it["qty"], pid),
+            )
+        else:
+            skipped.append({"product": it["product"], "qty": it["qty"]})
+    return skipped
+
+
+def _restore_stock_for_items(conn, items) -> None:
+    """Restore previously deducted stock_qty when an order's line items are replaced."""
+    for it in items:
+        pid = it["matched_product_id"]
+        if pid is not None:
+            conn.execute(
+                "UPDATE tx_products SET stock_qty = ISNULL(stock_qty, 0) + ? WHERE id = ? AND is_deleted = 0",
+                (it["qty"], pid),
+            )
+
+
+def _log_skipped_deductions(order_id: int, skipped_items: list[dict], log_path: str | None = None) -> None:
+    """Append unlinked sales items (matched_product_id IS NULL) to SKIPPED_DEDUCTIONS.md."""
+    if not skipped_items:
+        return
+    target = log_path or SKIPPED_DEDUCTIONS_PATH
+    needs_header = not os.path.exists(target) or os.path.getsize(target) == 0
+    ts = datetime.now().isoformat(timespec="seconds")
+    lines: list[str] = []
+    if needs_header:
+        lines.extend([
+            "# Skipped Stock Deductions (`SKIPPED_DEDUCTIONS.md`)",
+            "",
+            "Rows below had `matched_product_id = NULL` at sale confirmation/edit time, so `tx_products.stock_qty` was left untouched.",
+            "",
+            "| Timestamp | Order ID | Product Name | Qty | Reason |",
+            "|---|---:|---|---:|---|",
+        ])
+    for it in skipped_items:
+        prod_name = str(it.get("product") or "").replace("|", "\\|")
+        lines.append(f"| {ts} | {order_id} | {prod_name} | {it.get('qty')} | matched_product_id is NULL |")
+    with open(target, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def _add_stock(conn, it: dict, uom: str) -> None:

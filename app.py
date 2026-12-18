@@ -16403,7 +16403,7 @@ if __name__ == "__main__":
     threading.Timer(1.5, open_browser).start()
 
     # run flask
-    app.run(host=HOST, port=PORT, debug=False)
+    app.run(host=HOST, port=PORT, debug=True)
 
 
 # @app.route("/fonts/<path:filename>")

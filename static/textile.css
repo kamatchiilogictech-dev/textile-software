@@ -10,6 +10,17 @@
   box-shadow: 0 10px 26px rgba(27, 22, 20, .07); margin-bottom: 1rem; }
 .tx-panel > h3 { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; margin-bottom: .8rem; }
 .tx-panel > h3 i { color: var(--accent); }
+.tx-order-mode-tabs { margin-bottom: .9rem; }
+.qo-message-entry { display: grid; gap: .75rem; }
+.qo-message-entry textarea { width: 100%; box-sizing: border-box; min-height: 112px; padding: .7rem .8rem; font: inherit; border: 1px solid var(--line); border-radius: 12px; }
+.qo-auto-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.qo-voice-wrap { position: relative; margin-left: auto; }
+.qo-voice-trigger { padding: .4rem .7rem; font-size: .82rem; }
+.qo-voice-menu { position: absolute; top: calc(100% + .4rem); right: 0; z-index: 20; display: grid; gap: .4rem; min-width: 190px; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 22px rgba(27, 22, 20, .14); }
+.qo-voice-menu[hidden] { display: none; }
+.qo-voice-menu .btn { justify-content: flex-start; font-size: .82rem; }
+.qo-voice-menu label { margin: 0; cursor: pointer; }
+.qo-voice-menu input[type="file"] { display: none; }
 .tx-toolbar { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin-bottom: 1rem; }
 .tx-toolbar .tx-search { position: relative; flex: 1 1 260px; }
 .tx-toolbar .tx-search i { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
@@ -97,7 +108,7 @@
 .tx-quick a i { font-size: 1.6rem; color: var(--accent); }
 .tx-quick a:hover { background: var(--accent); color: #fff; } .tx-quick a:hover i { color: #fff; }
 @media (max-width: 1000px) { .tx-dash-grid, .tx-dash-grid.bottom { grid-template-columns: 1fr; } }
-@media (max-width: 560px) { .tx-donut-wrap { grid-template-columns: 1fr; } .tx-quick { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .tx-donut-wrap { grid-template-columns: 1fr; } .tx-quick { grid-template-columns: repeat(2, 1fr); } .qo-auto-actions { justify-content: space-between; } }
 
 /* ---------- fabric design preview ---------- */
 .tx-design { display: grid; grid-template-columns: 250px 1fr 230px; gap: 1rem; align-items: start; }

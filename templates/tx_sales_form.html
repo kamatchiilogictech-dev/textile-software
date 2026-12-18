@@ -8,7 +8,94 @@
   <a class="btn ghost" href="{{ url_for('textile.sales_list') }}">Back</a>
 </div>
 
-<form method="post" id="txForm">
+<section class="tx-panel" id="qoPanel" style="margin-bottom:16px">
+  <div class="tabs-bar tx-order-mode-tabs" role="tablist" aria-label="Sales order entry mode">
+    <button type="button" class="tab-chip" id="qoManualTab" role="tab" aria-selected="false" aria-controls="txForm" tabindex="-1">
+      <i class="bi bi-pencil-square" aria-hidden="true"></i> Manual
+    </button>
+    <button type="button" class="tab-chip active" id="qoAutoTab" role="tab" aria-selected="true" aria-controls="qoBody" tabindex="0">
+      <i class="bi bi-stars" aria-hidden="true"></i> Auto
+    </button>
+  </div>
+  <div id="qoBody" role="tabpanel" aria-labelledby="qoAutoTab">
+    <h3 style="margin:0 0 10px">&#9889; Quick Order from Message</h3>
+    <div id="qoError" class="tx-alert" style="display:none;margin-bottom:12px"></div>
+    <div class="qo-message-entry">
+      <textarea id="qoRawText" rows="4" aria-label="Order message" placeholder="Paste WhatsApp or email message here..."></textarea>
+      <div class="qo-auto-actions">
+        <button type="button" class="btn primary" id="qoParseBtn"><i class="bi bi-send"></i> Send</button>
+        <span id="qoSpinner" role="status" aria-live="polite" style="display:none;font-size:13px;opacity:0.8"><i class="bi bi-arrow-repeat"></i> Parsing with AI...</span>
+        <div class="qo-voice-wrap">
+          <button type="button" class="btn ghost qo-voice-trigger" id="qoVoiceMenuBtn" aria-expanded="false" aria-controls="qoVoiceMenu">
+            <i class="bi bi-mic" aria-hidden="true"></i> Voice note
+          </button>
+          <div class="qo-voice-menu" id="qoVoiceMenu" hidden>
+            <button type="button" class="btn ghost" id="qoRecordBtn">Record voice</button>
+            <label for="qoVoiceFile" class="btn ghost">
+              Upload voice note
+              <input type="file" id="qoVoiceFile" accept=".mp3,.ogg,.wav,.m4a,audio/*">
+            </label>
+            <button type="button" class="btn ghost" id="qoStopRecordBtn" style="display:none" disabled>Stop recording</button>
+            <span id="qoRecordingStatus" role="status" aria-live="polite"></span>
+            <span id="qoVoiceSpinner" role="status" aria-live="polite" style="display:none"><i class="bi bi-arrow-repeat"></i> Transcribing...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="qoTranscriptPanel" style="display:none;margin-bottom:12px;padding:10px 12px;border:1px solid rgba(0,0,0,0.12);border-radius:8px;background:#f8fafc">
+      <div id="qoTranscriptWarning" style="display:none;margin-bottom:8px;padding:8px 10px;border-radius:6px;background:#fffbeb;border:1px solid #f59e0b;color:#92400e;font-size:13px"></div>
+      <details id="qoRawDetails">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600">Original ASR Transcript</summary>
+        <textarea id="qoOriginalTranscript" rows="3" readonly style="width:100%;box-sizing:border-box;padding:8px;margin-top:8px;font:inherit;font-size:13px;background:#fff;border:1px solid rgba(0,0,0,0.15);border-radius:6px"></textarea>
+      </details>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px">
+        <button type="button" class="btn ghost" id="qoUseRawBtn" style="font-size:12px;padding:4px 10px;display:none">Use Original ASR Transcript</button>
+        <button type="button" class="btn ghost" id="qoUseNormBtn" style="font-size:12px;padding:4px 10px;display:none">Use Normalized Transcript</button>
+      </div>
+    </div>
+
+    <div id="qoReview" style="display:none;border-top:1px solid rgba(0,0,0,0.08);padding-top:14px">
+      <input type="hidden" id="qoParseId">
+      <div class="tx-form-grid" style="margin-bottom:12px">
+        <label>Customer Name
+          <input type="text" id="qoCustomerName">
+          <small id="qoCustomerBadge" style="display:inline-block;margin-top:4px;font-size:12px;padding:2px 8px;border-radius:10px"></small>
+        </label>
+        <label>Customer Phone
+          <input type="text" id="qoCustomerPhone">
+        </label>
+        <label>Delivery Date
+          <input type="date" id="qoDeliveryDate">
+        </label>
+      </div>
+
+      <div class="tx-table-wrap">
+        <table class="tx-table tx-items" id="qoItemsTable">
+          <thead>
+            <tr>
+              <th style="width:36px"></th>
+              <th>Fabric Type</th>
+              <th>Color</th>
+              <th style="width:100px">Qty</th>
+              <th style="width:90px">UOM</th>
+              <th style="width:120px">Rate (&#8377;)</th>
+              <th style="width:44px"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="tx-total" style="margin-top:10px">
+        <button type="button" class="btn ghost" id="qoAddRow">+ Add Row</button>
+        <button type="button" class="btn primary" id="qoConfirmBtn">&#9989; Confirm &amp; Create Order</button>
+      </div>
+    </div>
+  </div>
+</section>
+<div id="qoToast" style="display:none;position:fixed;bottom:20px;right:20px;z-index:9999;background:#1e293b;color:#fff;padding:10px 16px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.2);font-size:14px"></div>
+
+<form method="post" id="txForm" role="tabpanel" aria-labelledby="qoManualTab" tabindex="0">
   {% if error %}<div class="tx-alert">{{ error }}</div>{% endif %}
   <section class="tx-panel">
     <h3><i class="bi bi-person-lines-fill"></i> Order Details</h3>
@@ -82,6 +169,442 @@
     var b = e.target.closest(".tx-rm"); if (b && body.children.length > 1) { b.closest("tr").remove(); recalc(); }
   });
   if (!body.children.length) add(); else recalc();
+})();
+
+(function () {
+  var manualTab = document.getElementById("qoManualTab");
+  var autoTab = document.getElementById("qoAutoTab");
+  var manualForm = document.getElementById("txForm");
+  var body = document.getElementById("qoBody");
+  var voiceMenuBtn = document.getElementById("qoVoiceMenuBtn");
+  var voiceMenu = document.getElementById("qoVoiceMenu");
+  var rawTextEl = document.getElementById("qoRawText");
+  var voiceFileEl = document.getElementById("qoVoiceFile");
+  var recordBtn = document.getElementById("qoRecordBtn");
+  var stopRecordBtn = document.getElementById("qoStopRecordBtn");
+  var recordingStatus = document.getElementById("qoRecordingStatus");
+  var voiceSpinner = document.getElementById("qoVoiceSpinner");
+  var transcriptPanelEl = document.getElementById("qoTranscriptPanel");
+  var transcriptWarnEl = document.getElementById("qoTranscriptWarning");
+  var rawDetailsEl = document.getElementById("qoRawDetails");
+  var origTranscriptEl = document.getElementById("qoOriginalTranscript");
+  var useRawBtn = document.getElementById("qoUseRawBtn");
+  var useNormBtn = document.getElementById("qoUseNormBtn");
+  var parseBtn = document.getElementById("qoParseBtn");
+  var spinner = document.getElementById("qoSpinner");
+  var errBox = document.getElementById("qoError");
+  var reviewBox = document.getElementById("qoReview");
+  var parseIdEl = document.getElementById("qoParseId");
+  var custNameEl = document.getElementById("qoCustomerName");
+  var custPhoneEl = document.getElementById("qoCustomerPhone");
+  var custBadgeEl = document.getElementById("qoCustomerBadge");
+  var delivDateEl = document.getElementById("qoDeliveryDate");
+  var itemsBody = document.querySelector("#qoItemsTable tbody");
+  var addRowBtn = document.getElementById("qoAddRow");
+  var confirmBtn = document.getElementById("qoConfirmBtn");
+  var toastEl = document.getElementById("qoToast");
+  var matchedCustomerId = null;
+  var isTextareaDirty = false;
+  var recordingStream = null;
+  var voiceRecorder = null;
+  var recordedChunks = [];
+  var lastRawTranscript = "";
+  var lastNormalizedTranscript = "";
+
+  rawTextEl.addEventListener("input", function () {
+    isTextareaDirty = rawTextEl.value.trim().length > 0;
+  });
+
+  function setOrderMode(mode) {
+    var isAuto = mode === "auto";
+    body.hidden = !isAuto;
+    manualForm.hidden = isAuto;
+    autoTab.classList.toggle("active", isAuto);
+    autoTab.setAttribute("aria-selected", isAuto ? "true" : "false");
+    autoTab.tabIndex = isAuto ? 0 : -1;
+    manualTab.classList.toggle("active", !isAuto);
+    manualTab.setAttribute("aria-selected", isAuto ? "false" : "true");
+    manualTab.tabIndex = isAuto ? -1 : 0;
+  }
+
+  setOrderMode("auto");
+  manualTab.addEventListener("click", function () { setOrderMode("manual"); });
+  autoTab.addEventListener("click", function () { setOrderMode("auto"); });
+  [manualTab, autoTab].forEach(function (tab) {
+    tab.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        var nextTab = tab === manualTab ? autoTab : manualTab;
+        setOrderMode(nextTab === autoTab ? "auto" : "manual");
+        nextTab.focus();
+      }
+    });
+  });
+
+  voiceMenuBtn.addEventListener("click", function () {
+    var isOpen = voiceMenu.hidden;
+    voiceMenu.hidden = !isOpen;
+    voiceMenuBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  });
+
+  function applyTranscriptToTextarea(text) {
+    var next = (text || "").trim();
+    if (!next) {
+      showError("No usable transcript text is available.");
+      return false;
+    }
+    var current = rawTextEl.value.trim();
+    if (isTextareaDirty && current && current !== next) {
+      if (!window.confirm("The message box has unsaved edits. Replace it with this transcript?")) {
+        return false;
+      }
+    }
+    rawTextEl.value = next;
+    isTextareaDirty = false;
+    return true;
+  }
+
+  function renderTranscriptPanel(data) {
+    lastRawTranscript = (data && data.raw_transcript ? String(data.raw_transcript) : "").trim();
+    lastNormalizedTranscript = (data && data.transcript ? String(data.transcript) : "").trim();
+    if (!lastRawTranscript && !lastNormalizedTranscript) {
+      transcriptPanelEl.style.display = "none";
+      return;
+    }
+    transcriptPanelEl.style.display = "block";
+    origTranscriptEl.value = lastRawTranscript;
+    useRawBtn.style.display = lastRawTranscript ? "inline-block" : "none";
+    useNormBtn.style.display = lastNormalizedTranscript ? "inline-block" : "none";
+
+    var warnMsg = (data && data.warning) ? String(data.warning) : "";
+    if (!warnMsg && data && data.normalization_incomplete) {
+      warnMsg = "Transcript normalization may be incomplete. Inspect or use the original ASR transcript below.";
+    }
+    if (warnMsg) {
+      transcriptWarnEl.textContent = warnMsg;
+      transcriptWarnEl.style.display = "block";
+      rawDetailsEl.open = true;
+    } else {
+      transcriptWarnEl.textContent = "";
+      transcriptWarnEl.style.display = "none";
+      rawDetailsEl.open = false;
+    }
+  }
+
+  useRawBtn.addEventListener("click", function () {
+    if (applyTranscriptToTextarea(lastRawTranscript)) {
+      showError("");
+    }
+  });
+
+  useNormBtn.addEventListener("click", function () {
+    if (applyTranscriptToTextarea(lastNormalizedTranscript)) {
+      showError("");
+    }
+  });
+
+  function showError(msg) {
+    errBox.textContent = msg || "";
+    errBox.style.display = msg ? "block" : "none";
+  }
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.style.display = "block";
+    clearTimeout(toastEl._timer);
+    toastEl._timer = setTimeout(function () { toastEl.style.display = "none"; }, 4000);
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function makeRow(item) {
+    item = item || {};
+    var lowConf = Boolean(item.needs_review) || (typeof item.match_confidence === "number" && item.match_confidence < 0.7);
+    var rateMissing = item.rate_source === "none";
+    var trStyle = lowConf ? ' style="background:#fffbeb"' : "";
+    var warnCell = lowConf
+      ? '<span title="Low confidence match — please verify" style="cursor:help">&#9888;&#65039;</span>'
+      : "";
+    var rateStyle = rateMissing ? ' style="border:1.5px solid #dc2626;background:#fef2f2"' : "";
+    return '<tr' + trStyle + '>' +
+      '<td style="text-align:center">' + warnCell + '</td>' +
+      '<td><input type="text" data-field="fabric_type" value="' + esc(item.fabric_type) + '"></td>' +
+      '<td><input type="text" data-field="color" value="' + esc(item.color) + '"></td>' +
+      '<td><input type="number" step="0.001" min="0" data-field="qty" value="' + esc(item.qty != null ? item.qty : 1) + '"></td>' +
+      '<td><input type="text" data-field="uom" value="' + esc(item.uom || "mts") + '"></td>' +
+      '<td><input type="number" step="0.01" min="0" data-field="rate" value="' + esc(item.rate != null ? item.rate : 0) + '"' + rateStyle + '></td>' +
+      '<td><button type="button" class="tx-rm qo-rm" title="Remove"><i class="bi bi-x-circle"></i></button></td>' +
+      '</tr>';
+  }
+
+  itemsBody.addEventListener("click", function (e) {
+    var rm = e.target.closest(".qo-rm");
+    if (rm) rm.closest("tr").remove();
+  });
+
+  itemsBody.addEventListener("input", function (e) {
+    if (e.target.dataset.field === "rate" && parseFloat(e.target.value) > 0) {
+      e.target.style.border = "";
+      e.target.style.background = "";
+    }
+  });
+
+  addRowBtn.addEventListener("click", function () {
+    itemsBody.insertAdjacentHTML("beforeend", makeRow({ uom: "mts", qty: 1, rate: 0, rate_source: "none" }));
+  });
+
+  function transcribeAudioFile(file) {
+    showError("");
+    voiceSpinner.style.display = "inline-block";
+    voiceFileEl.disabled = true;
+    recordBtn.disabled = true;
+    parseBtn.disabled = true;
+
+    var fd = new FormData();
+    fd.append("file", file);
+
+    fetch("{{ url_for('textile.sales_transcribe') }}", {
+      method: "POST",
+      body: fd
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: res.ok, data: data };
+        });
+      })
+      .then(function (resp) {
+        if (resp.data && (resp.data.raw_transcript || resp.data.transcript)) {
+          renderTranscriptPanel(resp.data);
+        }
+        if (!resp.ok) {
+          throw new Error(resp.data && resp.data.error ? resp.data.error : "Failed to transcribe voice note.");
+        }
+        var normText = (resp.data && resp.data.transcript ? String(resp.data.transcript) : "").trim();
+        if (!normText) {
+          throw new Error("Transcription returned empty text. You can inspect or use the original ASR transcript below.");
+        }
+        var suggestedText = resp.data.normalization_incomplete && lastRawTranscript
+          ? lastRawTranscript
+          : normText;
+        applyTranscriptToTextarea(suggestedText);
+      })
+      .catch(function (err) {
+        showError(err.message || "Error transcribing voice note.");
+      })
+      .finally(function () {
+        voiceSpinner.style.display = "none";
+        voiceFileEl.disabled = false;
+        recordBtn.disabled = false;
+        parseBtn.disabled = false;
+        voiceFileEl.value = "";
+      });
+  }
+
+  voiceFileEl.addEventListener("change", function () {
+    if (!voiceFileEl.files || !voiceFileEl.files.length) return;
+    transcribeAudioFile(voiceFileEl.files[0]);
+  });
+
+  function releaseRecordingStream() {
+    if (recordingStream) {
+      recordingStream.getTracks().forEach(function (track) { track.stop(); });
+      recordingStream = null;
+    }
+  }
+
+  function recordingFileExtension(mimeType) {
+    if (mimeType.indexOf("webm") !== -1) return "webm";
+    if (mimeType.indexOf("ogg") !== -1) return "ogg";
+    if (mimeType.indexOf("mp4") !== -1) return "m4a";
+    return "";
+  }
+
+  function resetRecordingControls() {
+    voiceRecorder = null;
+    recordBtn.disabled = false;
+    stopRecordBtn.disabled = true;
+    stopRecordBtn.style.display = "none";
+    recordingStatus.textContent = "";
+    voiceFileEl.disabled = false;
+    parseBtn.disabled = false;
+  }
+
+  recordBtn.addEventListener("click", async function () {
+    if (window.isSecureContext === false) {
+      showError("Live recording requires HTTPS or localhost. You can upload a voice note instead.");
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      showError("Live recording is not supported in this browser. You can upload a voice note instead.");
+      return;
+    }
+
+    showError("");
+    recordBtn.disabled = true;
+    voiceFileEl.disabled = true;
+    parseBtn.disabled = true;
+    recordingStatus.textContent = "Requesting microphone access...";
+
+    try {
+      recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedChunks = [];
+
+      var mimeOptions = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"];
+      var recorderOptions = {};
+      if (typeof MediaRecorder.isTypeSupported === "function") {
+        for (var i = 0; i < mimeOptions.length; i++) {
+          if (MediaRecorder.isTypeSupported(mimeOptions[i])) {
+            recorderOptions.mimeType = mimeOptions[i];
+            break;
+          }
+        }
+      }
+
+      var activeRecorder = new MediaRecorder(recordingStream, recorderOptions);
+      voiceRecorder = activeRecorder;
+      activeRecorder.addEventListener("dataavailable", function (event) {
+        if (event.data && event.data.size > 0) recordedChunks.push(event.data);
+      });
+      activeRecorder.addEventListener("stop", function () {
+        if (voiceRecorder !== activeRecorder) return;
+        var mimeType = activeRecorder.mimeType || (recordedChunks[0] && recordedChunks[0].type) || "";
+        var extension = recordingFileExtension(mimeType);
+        var blob = new Blob(recordedChunks, { type: mimeType });
+        releaseRecordingStream();
+        voiceRecorder = null;
+        stopRecordBtn.disabled = true;
+        stopRecordBtn.style.display = "none";
+        recordingStatus.textContent = "";
+
+        if (!blob.size || !extension) {
+          resetRecordingControls();
+          showError("The recording is empty or uses an unsupported format. Try again or upload a voice note.");
+          return;
+        }
+        transcribeAudioFile(new File([blob], "sales-order." + extension, { type: mimeType }));
+      });
+      activeRecorder.addEventListener("error", function () {
+        if (voiceRecorder !== activeRecorder) return;
+        releaseRecordingStream();
+        resetRecordingControls();
+        showError("Recording failed. Please try again or upload a voice note.");
+      });
+      activeRecorder.start();
+      stopRecordBtn.disabled = false;
+      stopRecordBtn.style.display = "inline-block";
+      recordingStatus.textContent = "Recording…";
+    } catch (err) {
+      releaseRecordingStream();
+      resetRecordingControls();
+      showError("Could not start recording. Check browser microphone permission or upload a voice note instead.");
+    }
+  });
+
+  stopRecordBtn.addEventListener("click", function () {
+    if (voiceRecorder && voiceRecorder.state === "recording") {
+      stopRecordBtn.disabled = true;
+      recordingStatus.textContent = "Preparing recording...";
+      voiceRecorder.stop();
+    }
+  });
+
+  parseBtn.addEventListener("click", function () {
+    var raw = (rawTextEl.value || "").trim();
+    if (!raw) { showError("Please paste a WhatsApp or email message first."); return; }
+    showError("");
+    parseBtn.disabled = true;
+    spinner.style.display = "inline-block";
+
+    fetch("{{ url_for('textile.sales_parse') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ raw_text: raw })
+    })
+      .then(function (res) {
+        return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+      })
+      .then(function (resp) {
+        if (!resp.ok) {
+          throw new Error(resp.data && resp.data.error ? resp.data.error : "Failed to parse message.");
+        }
+        var d = resp.data;
+        parseIdEl.value = d.parse_id || "";
+        custNameEl.value = d.customer_name || "";
+        custPhoneEl.value = d.customer_phone || "";
+        delivDateEl.value = d.delivery_date || "";
+
+        var mc = d.matched_customer || {};
+        if (mc.matched) {
+          matchedCustomerId = mc.id;
+          custBadgeEl.textContent = "✓ Matched: " + (mc.name || "");
+          custBadgeEl.style.background = "#dcfce7";
+          custBadgeEl.style.color = "#166534";
+        } else {
+          matchedCustomerId = null;
+          custBadgeEl.textContent = "New Customer — will be created";
+          custBadgeEl.style.background = "#fef3c7";
+          custBadgeEl.style.color = "#92400e";
+        }
+
+        itemsBody.innerHTML = "";
+        (d.line_items || []).forEach(function (it) {
+          itemsBody.insertAdjacentHTML("beforeend", makeRow(it));
+        });
+        reviewBox.style.display = "block";
+      })
+      .catch(function (err) {
+        showError(err.message || "Error parsing message.");
+      })
+      .finally(function () {
+        parseBtn.disabled = false;
+        spinner.style.display = "none";
+      });
+  });
+
+  confirmBtn.addEventListener("click", function () {
+    var lineItems = [];
+    itemsBody.querySelectorAll("tr").forEach(function (tr) {
+      lineItems.push({
+        fabric_type: tr.querySelector('[data-field="fabric_type"]').value.trim(),
+        color: tr.querySelector('[data-field="color"]').value.trim() || null,
+        qty: parseFloat(tr.querySelector('[data-field="qty"]').value) || 0,
+        uom: tr.querySelector('[data-field="uom"]').value.trim() || "mts",
+        rate: parseFloat(tr.querySelector('[data-field="rate"]').value) || 0
+      });
+    });
+    var payload = {
+      customer_name: custNameEl.value.trim(),
+      customer_phone: custPhoneEl.value.trim() || null,
+      customer_id: matchedCustomerId,
+      delivery_date: delivDateEl.value || null,
+      line_items: lineItems
+    };
+    showError("");
+    confirmBtn.disabled = true;
+
+    fetch("{{ url_for('textile.sales_confirm') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: res.ok, status: res.status, data: data };
+        });
+      })
+      .then(function (resp) {
+        if (!resp.ok) {
+          throw new Error(resp.data && resp.data.error ? resp.data.error : "Failed to create order.");
+        }
+        window.location.href = (resp.data && resp.data.redirect_url) || "{{ url_for('textile.sales_list') }}";
+      })
+      .catch(function (err) {
+        showError(err.message || "Failed to create order.");
+        confirmBtn.disabled = false;
+      });
+  });
 })();
 </script>
 {% endblock %}
