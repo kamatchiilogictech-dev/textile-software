@@ -332,7 +332,7 @@ a {
 .hero-dashboard {
   padding: 1.2rem 1.5rem;
   border-radius: 20px;
-  background: linear-gradient(120deg, #fff7f0 0%, #f6e6db 100%);
+  background: linear-gradient(120deg, #f6f9fe 0%, #eef4fd 100%);
   border: 1px solid var(--line);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08);
 }
@@ -406,7 +406,7 @@ a {
 }
 
 .stat-card {
-  background: linear-gradient(180deg, #fff 0%, #fbf7f3 100%);
+  background: linear-gradient(180deg, #fff 0%, #fbf7f2 100%);
 }
 
 .card {
@@ -559,7 +559,7 @@ a {
 }
 
 .tag {
-  background: #efe7df;
+  background: #ece5dc;
   color: var(--ink);
   padding: 0.2rem 0.6rem;
   border-radius: 8px;
@@ -658,8 +658,8 @@ a {
 .btn.hover-red-fill:hover,
 .btn.hover-red-fill:active,
 .btn.hover-red-fill:focus-visible {
-  background: #a3202d;
-  border-color: #a3202d;
+  background: #d7364d;
+  border-color: #d7364d;
   color: #fff;
 }
 
@@ -970,9 +970,9 @@ a {
 }
 
 .orders-tabs-bar .tab-chip.active {
-  background: #b21f2d;
+  background: #d7364d;
   color: #ffffff;
-  border-color: #b21f2d;
+  border-color: #d7364d;
   box-shadow: none;
 }
 
@@ -1519,11 +1519,11 @@ a {
 }
 
 .table-row.table-head {
-  background: #f9f1eb;
+  background: #f6f9fe;
   font-weight: 600;
   font-size: 0.9rem;
   text-transform: none;
-  color: #5f4f47;
+  color: #5b6785;
   border-bottom: 1px solid #ddd;
 }
 
@@ -1819,8 +1819,8 @@ a {
 .btn.ghost.report-preview-btn:hover,
 .btn.ghost.report-preview-btn:active,
 .btn.ghost.report-preview-btn:focus-visible {
-  background: #a3202d;
-  border-color: #a3202d;
+  background: #1a4a96;
+  border-color: #1a4a96;
   color: #ffffff;
 }
 
@@ -2528,16 +2528,16 @@ textarea {
 
 .customer-print-btn {
   border-radius: 9px;
-  background: #a61f2c;
-  border-color: #a61f2c;
+  background: #1a4a96;
+  border-color: #1a4a96;
   color: #fff;
   font-weight: 700;
   padding: 0.42rem 0.8rem;
 }
 
 .customer-print-btn:hover {
-  background: #8f1b26;
-  border-color: #8f1b26;
+  background: #1a4a96;
+  border-color: #1a4a96;
 }
 
 .print-dropdown {
@@ -2947,8 +2947,8 @@ textarea {
 
 .dash-date-filter .btn.ghost:hover,
 .dash-date-filter .btn.ghost:active {
-  background: #b21f2d;
-  border-color: #b21f2d;
+  background: #d7364d;
+  border-color: #d7364d;
   color: #fff;
 }
 
@@ -3490,7 +3490,7 @@ textarea {
 .ratio-btn {
   min-width: 44px;
   height: 32px;
-  border: 1px solid #d9d1c8;
+  border: 1px solid #e0dad3;
   border-radius: 8px;
   background: #fff;
   color: #474747;
@@ -3502,13 +3502,13 @@ textarea {
 }
 
 .ratio-btn:hover {
-  border-color: #b7a99b;
-  background: #f8f2ea;
+  border-color: #a9b2c7;
+  background: #f6f9fe;
 }
 
 .ratio-btn.active {
-  background: #8a1d2b;
-  border-color: #8a1d2b;
+  background: #1a4a96;
+  border-color: #1a4a96;
   color: #fff;
 }
 
@@ -4090,7 +4090,7 @@ textarea {
 .footer {
   text-align: center;
   padding: 1.5rem 1rem 2rem;
-  color: #2a211e;
+  color: #17418f;
   font-size: 0.9rem;
   font-weight: 600;
   position: relative;
@@ -4835,7 +4835,7 @@ textarea {
   height: 3rem;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid #d8cfca;
+  border: 1px solid #e0dad3;
   display: block;
   background: #fff;
 }
@@ -4983,7 +4983,7 @@ textarea {
   padding: 0.55rem 0.65rem;
   border: 1px dashed #d9cbc2;
   border-radius: 10px;
-  background: #fffdfa;
+  background: #ffffff;
 }
 
 .info-list div {
@@ -5174,7 +5174,7 @@ textarea {
   width: 100%;
   text-align: center;
   font-weight: 600;
-  color: #9a1f2e;
+  color: #1a4a96;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5222,7 +5222,7 @@ textarea {
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #9a1f2e;
+  color: #1a4a96;
   font-weight: 600;
   text-decoration: none;
   line-height: 1.2;
@@ -5238,7 +5238,7 @@ textarea {
 }
 
 .status-view-link {
-  color: #9a1f2e;
+  color: #1a4a96;
   text-decoration: underline;
   font-weight: 500;
 }
@@ -5355,7 +5355,7 @@ textarea {
   min-width: 0;
   width: 100%;
   border-radius: 10px;
-  border: 1px solid #d8cfca;
+  border: 1px solid #e0dad3;
   background: #fff;
   font-weight: 600;
 }
@@ -5439,8 +5439,8 @@ textarea {
 .customer-order-card .detail-header .btn.ghost.hover-red-fill:hover,
 .customer-order-card .detail-header .btn.ghost.hover-red-fill:active,
 .customer-order-card .detail-header .btn.ghost.hover-red-fill:focus-visible {
-  background: #a3202d;
-  border-color: #a3202d;
+  background: #d7364d;
+  border-color: #d7364d;
   color: #fff;
 }
 
@@ -5588,7 +5588,7 @@ textarea {
 
 .order-category-total-label {
   justify-self: end;
-  color: #6b5648;
+  color: #5b6785;
   font-size: 1rem;
   font-weight: 600;
 }
@@ -5754,7 +5754,7 @@ textarea {
 }
 
 .detail-meta span {
-  border: 1px solid #e5d9cf;
+  border: 1px solid #ece5dc;
   border-radius: 10px;
   padding: 0.45rem 0.65rem;
   background: #fff;
@@ -5763,7 +5763,7 @@ textarea {
 }
 
 .detail-meta span:last-child {
-  border: 1px solid #e5d9cf;
+  border: 1px solid #ece5dc;
   padding: 0.45rem 0.65rem;
 }
 
@@ -6797,19 +6797,19 @@ body.field-sort-lock {
   --surface:
     radial-gradient(1250px 720px at 14% 10%, rgba(145, 32, 41, 0.09), transparent 55%),
     radial-gradient(880px 540px at 86% 88%, rgba(34, 29, 27, 0.08), transparent 52%),
-    linear-gradient(180deg, #faf8f5 0%, #f1ece7 100%);
+    linear-gradient(180deg, #fbf7f2 0%, #f1ece7 100%);
   --panel: #ffffff;
-  --accent: #8f1f29;
+  --accent: #1f56ad;
   --accent-soft: #f7e9eb;
-  --accent-red: #8f1f29;
-  --line: #e5d9cf;
-  --warning: #8f1f29;
-  --sidebar-dark: #1b1614;
-  --sidebar-bright: #2a211e;
+  --accent-red: #1f56ad;
+  --line: #ece5dc;
+  --warning: #1f56ad;
+  --sidebar-dark: #12306b;
+  --sidebar-bright: #17418f;
 }
 
 .topbar {
-  background: linear-gradient(90deg, #1b1614 0%, #2a211e 100%);
+  background: linear-gradient(90deg, #12306b 0%, #17418f 100%);
   border-bottom-color: rgba(255, 255, 255, 0.22);
   padding: 0.6rem 1.8rem;
 }
@@ -6824,7 +6824,7 @@ body.field-sort-lock {
 } */
 
 .sidebar {
-  background: linear-gradient(165deg, #1b1614 0%, #2a211e 100%);
+  background: linear-gradient(165deg, #12306b 0%, #17418f 100%);
   padding-top: 0.2rem;
 }
 
@@ -6841,8 +6841,8 @@ body.field-sort-lock {
 .main-content {
   background-color: #fdecef;
   background-image:
-    radial-gradient(980px 640px at 18% 10%, rgba(143, 31, 41, 0.14), transparent 60%),
-    radial-gradient(860px 560px at 84% 88%, rgba(42, 33, 30, 0.08), transparent 58%),
+    radial-gradient(980px 640px at 18% 10%, rgba(31, 86, 173, 0.14), transparent 60%),
+    radial-gradient(860px 560px at 84% 88%, rgba(23, 65, 143, 0.08), transparent 58%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(254, 229, 234, 0.96));
   background-repeat: no-repeat, no-repeat, repeat;
   background-size: auto, auto, auto;
@@ -6856,24 +6856,24 @@ body.field-sort-lock {
 
 .hero-dashboard {
   background: linear-gradient(125deg, #ffffff 0%, #f5efea 100%);
-  border-color: #e5d9cf;
+  border-color: #ece5dc;
 }
 
 .dash-head {
-  background: linear-gradient(120deg, #ffffff, #f4eeea 55%, #faf8f5);
-  border-color: #e5d9cf;
+  background: linear-gradient(120deg, #ffffff, #f4eeea 55%, #fbf7f2);
+  border-color: #ece5dc;
 }
 
 .dash-eyebrow {
-  color: #8f1f29;
+  color: #1f56ad;
 }
 
 .dash-search-row:hover {
-  background: #f7efea;
+  background: #eef4fd;
 }
 
 .status-card {
-  border-color: #e5d9cf;
+  border-color: #ece5dc;
 }
 
 .tone-amber {
@@ -6922,8 +6922,8 @@ body.field-sort-lock {
 }
 
 .chip {
-  background: rgba(143, 31, 41, 0.12);
-  color: #6f1821;
+  background: rgba(31, 86, 173, 0.12);
+  color: #12306b;
 }
 
 .dash-grid .status-card {
@@ -7154,7 +7154,7 @@ body.field-sort-lock {
 }
 
 .status-dot {
-  background: #8f1f29;
+  background: #1f56ad;
 }
 
 .status-dot.status-in-progress {
@@ -7170,7 +7170,7 @@ body.field-sort-lock {
 }
 
 .status-dot.status-cancelled {
-  background: #6f1821;
+  background: #12306b;
 }
 
 .status-text {
@@ -7246,7 +7246,7 @@ body.field-sort-lock {
 }
 
 .status-item:hover {
-  background: #f7efea;
+  background: #eef4fd;
 }
 
 .download-bar {
@@ -7351,8 +7351,8 @@ body.field-sort-lock {
 #panel-subcategories .btn.hover-red-fill:hover,
 #panel-subcategories .btn.hover-red-fill:active,
 #panel-subcategories .btn.hover-red-fill:focus-visible {
-  background: #a3202d !important;
-  border-color: #a3202d !important;
+  background: #d7364d !important;
+  border-color: #d7364d !important;
   color: #fff !important;
 }
 

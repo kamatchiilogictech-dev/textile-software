@@ -42,7 +42,7 @@
     <div class="tx-panel" style="margin:0">
       <h4>Color</h4>
       <div class="tx-swatches" id="txSwatches">
-        {% for c in ['#2f6fd1', '#d6293e', '#2e9b57', '#e6a82c', '#d2b48c', '#8f1f29', '#2a211e'] %}
+        {% for c in ['#2f6fd1', '#d6293e', '#2e9b57', '#e6a82c', '#d2b48c', '#1f56ad', '#17418f'] %}
         <button type="button" class="tx-swatch {% if loop.first %}on{% endif %}" data-color="{{ c }}" style="background: {{ c }}" aria-label="Color {{ c }}"></button>
         {% endfor %}
         <label class="tx-swatch" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative;overflow:hidden" title="Custom colour">
@@ -79,19 +79,19 @@
 (function () {
   var root = document.getElementById("txDesign");
   var state = { item: "shirt", pattern: "check", color: "#2f6fd1", fabric: document.getElementById("txFabric").value };
-  var EDGE = 'stroke="#1b1614" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round"';
+  var EDGE = 'stroke="#12306b" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round"';
 
   function shapes(item, fill, edge) {
     var f = 'fill="' + fill + '" ' + edge;
     var all = {
       shirt: '<path d="M60 40 L82 30 Q100 46 118 30 L140 40 L184 78 L168 112 L146 98 L146 236 L54 236 L54 98 L32 112 L16 78 Z" ' + f + '/>' +
              '<path d="M82 30 L100 60 L90 68 L72 42 Z M118 30 L100 60 L110 68 L128 42 Z" fill="#fff" fill-opacity=".92" ' + edge + '/>' +
-             '<line x1="100" y1="60" x2="100" y2="236" stroke="#1b1614" stroke-opacity=".3"/>' +
-             '<g fill="#fff" stroke="#1b1614" stroke-opacity=".4"><circle cx="100" cy="90" r="2.2"/><circle cx="100" cy="125" r="2.2"/><circle cx="100" cy="160" r="2.2"/><circle cx="100" cy="195" r="2.2"/></g>' +
+             '<line x1="100" y1="60" x2="100" y2="236" stroke="#12306b" stroke-opacity=".3"/>' +
+             '<g fill="#fff" stroke="#12306b" stroke-opacity=".4"><circle cx="100" cy="90" r="2.2"/><circle cx="100" cy="125" r="2.2"/><circle cx="100" cy="160" r="2.2"/><circle cx="100" cy="195" r="2.2"/></g>' +
              '<rect x="108" y="96" width="28" height="30" ' + f + '/>',
       kurti: '<path d="M66 34 Q100 60 134 34 L160 52 L176 112 L152 120 L146 92 L152 236 L100 248 L48 236 L54 92 L48 120 L24 112 L40 52 Z" ' + f + '/>' +
              '<path d="M66 34 Q100 60 134 34" fill="none" stroke="#e6a82c" stroke-width="3"/><line x1="100" y1="52" x2="100" y2="150" stroke="#e6a82c" stroke-width="2"/>' +
-             '<path d="M100 200 L100 248" stroke="#1b1614" stroke-opacity=".3"/>',
+             '<path d="M100 200 L100 248" stroke="#12306b" stroke-opacity=".3"/>',
       dress: '<path d="M72 32 Q100 54 128 32 L138 34 L142 100 L188 248 L12 248 L58 100 L62 34 Z" ' + f + '/>' +
              '<path d="M58 100 L142 100" stroke="#e6a82c" stroke-width="5"/><path d="M72 32 Q100 54 128 32" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>',
       saree: '<path d="M52 52 Q70 38 84 34 Q100 52 116 34 Q130 38 148 52 L140 88 L60 88 Z" fill="#e6a82c" ' + edge + '/>' +
@@ -99,7 +99,7 @@
              '<path d="M62 40 L84 38 L166 214 L166 252 L134 252 L126 200 Z" ' + f + '/>' +
              '<path d="M134 252 L126 200 L62 40" fill="none" stroke="#e6a82c" stroke-width="5"/>' +
              '<path d="M40 252 L160 252" stroke="#e6a82c" stroke-width="6"/>' +
-             '<g stroke="#1b1614" stroke-opacity=".18"><line x1="80" y1="92" x2="70" y2="250"/><line x1="100" y1="92" x2="100" y2="250"/><line x1="120" y1="92" x2="130" y2="250"/></g>'
+             '<g stroke="#12306b" stroke-opacity=".18"><line x1="80" y1="92" x2="70" y2="250"/><line x1="100" y1="92" x2="100" y2="250"/><line x1="120" y1="92" x2="130" y2="250"/></g>'
     };
     return all[item];
   }

@@ -3,7 +3,7 @@
 
 <div class="page-head">
   <div>
-    <h1>{{ expense_workspace_label }} Expenses</h1>
+    <h1>{{ expense_workspace_label }} Finance &amp; Salary</h1>
     <!-- <p>Overall expenses and salary records.</p> -->
   </div>
   <a href="{{ url_for('expense_add', workspace=expense_workspace) }}" class="btn primary">+ Add Expense</a>
@@ -45,14 +45,63 @@
   </div>
 </div>
 
-<div class="tabs-bar" role="tablist" aria-label="Expense tabs">
+<div class="tabs-bar" role="tablist" aria-label="Finance tabs">
   <a href="{{ url_for('expense_dashboard', type='all', workspace=expense_workspace) }}"
      class="tab-chip {{ 'active' if filter_type == 'all' else '' }}">All</a>
   <a href="{{ url_for('expense_dashboard', type='expense', workspace=expense_workspace) }}"
-     class="tab-chip {{ 'active' if filter_type == 'expense' else '' }}">Expense</a>
+     class="tab-chip {{ 'active' if filter_type == 'expense' else '' }}">Expenses</a>
   <a href="{{ url_for('expense_dashboard', type='salary', workspace=expense_workspace) }}"
      class="tab-chip {{ 'active' if filter_type == 'salary' else '' }}">Salary</a>
 </div>
+
+{% if filter_type == 'salary' %}
+<section class="card">
+  <div class="page-head">
+    <div>
+      <h2>Employee Salary — {{ attendance_month }}</h2>
+      <p>Current salary after attendance-based and applied deductions.</p>
+    </div>
+  </div>
+  {% if salary_employees %}
+  <div class="list-table" style="--list-cols: 1fr 1.4fr 1fr 1fr 1.2fr 1fr 1.2fr;">
+    <div class="list-row list-head">
+      <div>Employee ID</div>
+      <div>Name</div>
+      <div>Role</div>
+      <div>Staff Type</div>
+      <div>Attendance</div>
+      <div>Salary</div>
+      <div>Final Salary</div>
+    </div>
+    {% for employee in salary_employees %}
+    <div class="list-row">
+      <div>{{ employee.tailor_code }}</div>
+      <div><strong>{{ employee.name }}</strong></div>
+      <div>{{ employee.role }}</div>
+      <div>{{ employee.staff_type }}</div>
+      <div>
+        {% if employee.marked_days %}
+        {{ employee.present_days }} / {{ employee.marked_days }} days
+        ({{ '%.2f'|format(employee.attendance_percentage) }}%)
+        {% else %}
+        Not recorded
+        {% endif %}
+      </div>
+      <div>₹ {{ employee.initial_salary|inr(2) }}</div>
+      <div>
+        ₹ {{ employee.final_salary|inr(2) }}
+        {% if employee.monthly_deductions %}
+        <small class="muted d-block">Deducted: ₹ {{ employee.monthly_deductions|inr(2) }}</small>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No employees in this workspace.</p>
+  {% endif %}
+</section>
+{% endif %}
 
 <!-- TABLE -->
 <section class="card">
@@ -119,43 +168,6 @@
   </div>
   {% else %}
   <p class="muted">No records found.</p>
-  {% endif %}
-</section>
-
-<section class="card">
-  <div class="page-head">
-    <div>
-      <h2>Employee Salary Overview</h2>
-      <p>{{ attendance_month }} attendance and prorated salary for {{ expense_workspace_label }}.</p>
-    </div>
-  </div>
-  {% if employees %}
-  <div class="list-table" style="--list-cols: 90px minmax(130px,1.3fr) minmax(110px,1fr) 100px minmax(140px,1.2fr) 130px 110px 120px;">
-    <div class="list-row list-head">
-      <div>Employee ID</div>
-      <div>Name</div>
-      <div>Role</div>
-      <div>Staff Type</div>
-      <div>Division</div>
-      <div>Attendance %</div>
-      <div>Salary</div>
-      <div>Final Salary</div>
-    </div>
-    {% for employee in employees %}
-    <div class="list-row">
-      <div>{{ employee.tailor_code }}</div>
-      <div><strong>{{ employee.name }}</strong></div>
-      <div>{{ employee.role }}</div>
-      <div>{{ employee.staff_type }}</div>
-      <div>{{ expense_workspace_label }}</div>
-      <div>{{ '%.2f'|format(employee.attendance_percentage) ~ '%' if employee.attendance_percentage is not none else 'Not recorded' }}</div>
-      <div>₹ {{ employee.initial_salary|inr(2) }}</div>
-      <div>₹ {{ employee.final_salary|inr(2) }}</div>
-    </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <p class="muted">No employees in this workspace.</p>
   {% endif %}
 </section>
 

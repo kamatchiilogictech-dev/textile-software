@@ -17,9 +17,10 @@
     <link rel="preload" as="image" href="{{ branding_url('dashboard_sidebar_logo', 'width_550.webp') }}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Audiowide&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=static_version) }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='textile.css', v=static_version) }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='ilogic-theme.css', v=static_version) }}" />
   </head>
   <body>
     <div class="app-shell" id="app-shell">
@@ -54,7 +55,7 @@
             {% endif %}
             {% if 'sales' in allowed_access_modules.get('textile', []) %}
             <a href="{{ url_for('textile.sales_list') }}" class="nav-item {% if (request.endpoint or '').startswith('textile.sales') %}active{% endif %}">
-              <span class="nav-icon"><i class="bi bi-handshake" aria-hidden="true"></i></span><span class="nav-label">Sales Management</span>
+              <span class="nav-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span><span class="nav-label">Sales Management</span>
             </a>
             {% endif %}
             {% if 'fabric' in allowed_access_modules.get('textile', []) %}
@@ -78,21 +79,16 @@
             </a>
             {% endif %}
             {% if 'hr' in allowed_access_modules.get('textile', []) %}
-            {% set textile_employee_menu_active = (request.endpoint in ['tailors', 'tailor_detail', 'tailor_add', 'tailor_edit', 'tailor_delete', 'attendance', 'attendance_save']) and request.args.get('workspace') == 'textile' %}
-            <details class="nav-group" style="width:100%;" {% if textile_employee_menu_active %}open{% endif %}>
-              <summary class="nav-item nav-group-toggle {% if textile_employee_menu_active %}active{% endif %}">
-                <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span class="nav-label">Employees</span>
-                <i class="bi bi-chevron-down nav-caret" aria-hidden="true"></i>
-              </summary>
-              <div class="nav-submenu">
-                <a href="{{ url_for('tailors', workspace='textile') }}" class="nav-subitem {% if request.endpoint in ['tailors', 'tailor_detail', 'tailor_add', 'tailor_edit', 'tailor_delete'] and request.args.get('workspace') == 'textile' %}active{% endif %}">Staff Details</a>
-                <a href="{{ url_for('attendance', workspace='textile') }}" class="nav-subitem {% if request.endpoint in ['attendance', 'attendance_save'] and request.args.get('workspace') == 'textile' %}active{% endif %}">Attendance</a>
-              </div>
-            </details>
+            <a href="{{ url_for('tailors', workspace='textile') }}" class="nav-item {% if request.endpoint in ['tailors', 'tailor_detail', 'tailor_add', 'tailor_edit', 'tailor_delete'] and request.args.get('workspace') == 'textile' %}active{% endif %}">
+              <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span class="nav-label">Staff Details</span>
+            </a>
+            <a href="{{ url_for('attendance', workspace='textile') }}" class="nav-item {% if request.endpoint in ['attendance', 'attendance_save'] and request.args.get('workspace') == 'textile' %}active{% endif %}">
+              <span class="nav-icon"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span><span class="nav-label">Attendance</span>
+            </a>
             {% endif %}
             {% if 'finance' in allowed_access_modules.get('textile', []) %}
             <a href="{{ url_for('expense_dashboard', workspace='textile') }}" class="nav-item {% if (request.endpoint or '').startswith('expense') and request.args.get('workspace') == 'textile' %}active{% endif %}">
-              <span class="nav-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span><span class="nav-label">Finance &amp; Expenses</span>
+              <span class="nav-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span><span class="nav-label">Expenses</span>
             </a>
             {% endif %}
           </div>
@@ -131,21 +127,16 @@
             </a>
             {% endif %}
             {% if 'hr' in allowed_access_modules.get('showroom', []) %}
-            {% set showroom_employee_menu_active = request.endpoint in ['tailors', 'tailor_detail', 'tailor_add', 'tailor_edit', 'tailor_delete', 'attendance', 'attendance_save'] and request.args.get('workspace', 'showroom') == 'showroom' %}
-            <details class="nav-group" style="width:100%;" {% if showroom_employee_menu_active %}open{% endif %}>
-              <summary class="nav-item nav-group-toggle {% if showroom_employee_menu_active %}active{% endif %}">
-                <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span class="nav-label">Employees</span>
-                <i class="bi bi-chevron-down nav-caret" aria-hidden="true"></i>
-              </summary>
-              <div class="nav-submenu">
-                <a href="{{ url_for('tailors', workspace='showroom') }}" class="nav-subitem {% if request.endpoint in ['tailors', 'tailor_detail', 'tailor_add', 'tailor_edit', 'tailor_delete'] and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">Staff Details</a>
-                <a href="{{ url_for('attendance', workspace='showroom') }}" class="nav-subitem {% if request.endpoint in ['attendance', 'attendance_save'] and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">Attendance</a>
-              </div>
-            </details>
+            <a href="{{ url_for('tailors', workspace='showroom') }}" class="nav-item {% if request.endpoint in ['tailors', 'tailor_detail', 'tailor_add', 'tailor_edit', 'tailor_delete'] and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">
+              <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span class="nav-label">Staff Details</span>
+            </a>
+            <a href="{{ url_for('attendance', workspace='showroom') }}" class="nav-item {% if request.endpoint in ['attendance', 'attendance_save'] and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">
+              <span class="nav-icon"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span><span class="nav-label">Attendance</span>
+            </a>
             {% endif %}
             {% if 'finance' in allowed_access_modules.get('showroom', []) %}
             <a href="{{ url_for('expense_dashboard', workspace='showroom') }}" class="nav-item {% if (request.endpoint or '').startswith('expense') and request.args.get('workspace', 'showroom') == 'showroom' %}active{% endif %}">
-              <span class="nav-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span><span class="nav-label">Finance & Expenses</span>
+              <span class="nav-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span><span class="nav-label">Expenses</span>
             </a>
             {% endif %}
             {% if 'reports' in allowed_access_modules.get('showroom', []) %}
@@ -173,26 +164,88 @@
       <div class="main-content">
         <header class="topbar">
           <div class="topbar-left">
-            <button
-              class="mobile-menu-toggle"
-              id="mobile-menu-toggle"
-              type="button"
-              aria-label="Toggle navigation menu"
-              aria-controls="sidebar-nav"
-              aria-expanded="true"
-            >
+            <button type="button" class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Open navigation menu" aria-controls="sidebar-nav" aria-expanded="false">
               <span></span>
               <span></span>
               <span></span>
             </button>
-          </div>
-          <div class="topbar-center">
-            <a class="topbar-brand-logo" href="{{ url_for('textile.dashboard') }}" aria-label="Go to dashboard">
-              <img src="{{ branding_url('dashboard_header_logo', 'premier5.png') }}" alt="{{ app_setting('dashboard_company_name', 'iLogic Tech') }} logo" />
-            </a>
-            <span class="shop-name">{{ app_setting('dashboard_company_name', 'iLogic Tech') }}</span>
+            {% if 'textile' in access_workspaces and workspace_mode in ['both', 'textile'] %}
+            <nav class="topbar-shortcuts" aria-label="Textile manufacturing quick shortcuts">
+              {% if 'sales' in allowed_access_modules.get('textile', []) %}
+              <a href="{{ url_for('textile.sales_new') }}" class="topbar-shortcut" aria-label="Add order" title="Add order"><i class="bi bi-cart-plus" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'fabric' in allowed_access_modules.get('textile', []) %}
+              <a href="{{ url_for('textile.master_new', kind='fabrics') }}" class="topbar-shortcut" aria-label="Add product" title="Add product"><i class="bi bi-box" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'purchase' in allowed_access_modules.get('textile', []) %}
+              <a href="{{ url_for('textile.purchase_new') }}" class="topbar-shortcut" aria-label="Add purchase" title="Add purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'reports' in allowed_access_modules.get('textile', []) %}
+              <a href="{{ url_for('reports', workspace='textile') }}" class="topbar-shortcut" aria-label="Generate report" title="Generate report"><i class="bi bi-bar-chart" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'hr' in allowed_access_modules.get('textile', []) %}
+              <a href="{{ url_for('tailors', workspace='textile') }}" class="topbar-shortcut" aria-label="Employees" title="Employees"><i class="bi bi-people" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if is_super_admin or access_workspaces|length > 1 %}
+              <a href="{{ url_for('settings') }}" class="topbar-shortcut" aria-label="Settings" title="Settings"><i class="bi bi-gear" aria-hidden="true"></i></a>
+              {% endif %}
+            </nav>
+            {% endif %}
+            {% if 'showroom' in access_workspaces and workspace_mode in ['both', 'showroom'] %}
+            <nav class="topbar-shortcuts" aria-label="Textile Showroom quick shortcuts">
+              {% if 'sales' in allowed_access_modules.get('showroom', []) %}
+              <a href="{{ url_for('order_new') }}" class="topbar-shortcut" aria-label="Create showroom order" title="Create order"><i class="bi bi-cart-plus" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'inventory' in allowed_access_modules.get('showroom', []) %}
+              <a href="{{ url_for('inventory_add') }}" class="topbar-shortcut" aria-label="Add inventory item" title="Add inventory item"><i class="bi bi-box" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'purchase' in allowed_access_modules.get('showroom', []) %}
+              <a href="{{ url_for('vendors_add_purchase') }}" class="topbar-shortcut" aria-label="Record supplier purchase" title="Record purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'reports' in allowed_access_modules.get('showroom', []) %}
+              <a href="{{ url_for('reports', workspace='showroom') }}" class="topbar-shortcut" aria-label="Showroom reports" title="Reports"><i class="bi bi-bar-chart" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if 'hr' in allowed_access_modules.get('showroom', []) %}
+              <a href="{{ url_for('tailors', workspace='showroom') }}" class="topbar-shortcut" aria-label="Showroom employees" title="Employees"><i class="bi bi-people" aria-hidden="true"></i></a>
+              {% endif %}
+              {% if is_super_admin or access_workspaces|length > 1 %}
+              <a href="{{ url_for('settings') }}" class="topbar-shortcut" aria-label="Settings" title="Settings"><i class="bi bi-gear" aria-hidden="true"></i></a>
+              {% endif %}
+            </nav>
+            {% endif %}
           </div>
           <div class="topbar-right">
+            <div class="topbar-date" aria-live="off">
+              <i class="bi bi-calendar3" aria-hidden="true"></i>
+              <span id="tb-clock"></span>
+            </div>
+            <span class="topbar-sep" aria-hidden="true"></span>
+            {% if completed_notifications is not defined %}
+            <div class="tb-menu" id="tb-notify-menu">
+              <button type="button" class="tb-bell" id="tb-notify-btn" aria-label="Notifications" aria-expanded="false">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+              </button>
+              <div class="tb-pop" id="tb-notify-pop" role="dialog" aria-label="Notifications">
+                <div class="tb-pop-head">Notifications</div>
+                <div class="tb-pop-empty">No new notifications.</div>
+              </div>
+            </div>
+            <span class="topbar-sep" aria-hidden="true"></span>
+            {% endif %}
+            {% set tb_user = (session.get('username') or 'Admin')|string %}
+            <div class="tb-menu" id="tb-user-menu">
+              <button type="button" class="tb-user" id="tb-user-btn" aria-expanded="false" aria-haspopup="true">
+                <span class="tb-avatar">{{ tb_user[:1]|upper }}</span>
+                <span class="tb-name">{{ tb_user|title }}</span>
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+              </button>
+              <div class="tb-pop" id="tb-user-pop">
+                {% if is_super_admin or access_workspaces|length > 1 %}
+                <a href="{{ url_for('settings') }}"><i class="bi bi-gear" aria-hidden="true"></i>Settings</a>
+                {% endif %}
+                <a href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Logout</a>
+              </div>
+            </div>
           </div>
         </header>
         <main class="container">
@@ -274,7 +327,12 @@
           } else {
             const ta = document.createElement("textarea");
             ta.value = text; document.body.appendChild(ta); ta.select();
-            try { document.execCommand("copy"); done(); } catch (e) {}
+            try {
+              if (document.execCommand("copy")) done();
+              else copyBtn.textContent = "Copy failed";
+            } catch (e) {
+              copyBtn.textContent = "Copy failed";
+            }
             ta.remove();
           }
         });
@@ -282,6 +340,43 @@
     </script>
     {% endif %}
 
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        /* live date + time in the top bar, e.g. 17 Dec 2026 | 05:07 PM */
+        var clock = document.getElementById("tb-clock");
+        function tick() {
+          if (!clock) return;
+          var d = new Date();
+          var date = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+          var time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+          clock.textContent = date + "  |  " + time;
+        }
+        tick();
+        setInterval(tick, 30000);
+
+        /* notification + user popovers */
+        var pops = [["tb-notify-btn", "tb-notify-pop"], ["tb-user-btn", "tb-user-pop"]];
+        function closeAll(except) {
+          pops.forEach(function (p) {
+            var b = document.getElementById(p[0]), m = document.getElementById(p[1]);
+            if (!b || !m || m === except) return;
+            m.classList.remove("open"); b.setAttribute("aria-expanded", "false");
+          });
+        }
+        pops.forEach(function (p) {
+          var b = document.getElementById(p[0]), m = document.getElementById(p[1]);
+          if (!b || !m) return;
+          b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            closeAll(m);
+            var open = m.classList.toggle("open");
+            b.setAttribute("aria-expanded", open ? "true" : "false");
+          });
+        });
+        document.addEventListener("click", function () { closeAll(null); });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(null); });
+      });
+    </script>
     <div id="image-modal" class="image-modal hidden" aria-hidden="true">
       <div class="image-modal-backdrop" data-image-modal-close="1"></div>
       <div class="image-modal-content" role="dialog" aria-label="Image preview">
@@ -297,7 +392,6 @@
         const backdrop = document.getElementById("sidebar-backdrop");
         if (!shell) return;
         const mobileMedia = window.matchMedia("(max-width: 1100px)");
-        let autoHideTimer;
 
         function applyCollapsedState(collapsed) {
           shell.classList.toggle("collapsed", collapsed);
@@ -377,19 +471,6 @@
             if (!mobileMedia.matches) applyCollapsedState(true);
           }
         });
-
-        function resetAutoHideTimer() {
-          window.clearTimeout(autoHideTimer);
-          autoHideTimer = window.setTimeout(function () {
-            applyMobileState(false);
-            applyCollapsedState(true);
-          }, 10000);
-        }
-
-        ["pointerdown", "pointermove", "keydown", "touchstart", "wheel"].forEach(function (eventName) {
-          document.addEventListener(eventName, resetAutoHideTimer, { passive: true });
-        });
-        resetAutoHideTimer();
 
         mobileMedia.addEventListener("change", syncLayout);
       });

@@ -74,7 +74,27 @@ class ResultCursor:
         return self.rows
 
 
-class FinanceDashboardDatabase(RecordingDatabase):
+class SalaryExpenseDatabase(VendorDatabase):
+    def execute(self, query, params=()):
+        self.statements.append((query, params))
+        if "FROM vendors" in query:
+            return VendorCursor(self)
+        if "SELECT id, tailor_code, initial_salary FROM tailors" in query:
+            return ResultCursor([{
+                "id": 17,
+                "tailor_code": "OP017",
+                "initial_salary": Decimal("12500"),
+            }])
+        if "FROM staff_attendance" in query:
+            return ResultCursor([{
+                "marked_days": 3,
+                "present_days": 2,
+                "deductions": Decimal("750"),
+            }])
+        return RecordingCursor(self)
+
+
+class SalaryDashboardDatabase(RecordingDatabase):
     def execute(self, query, params=()):
         self.statements.append((query, params))
         if "FROM tailors" in query:
@@ -84,14 +104,14 @@ class FinanceDashboardDatabase(RecordingDatabase):
                 "name": "Asha",
                 "role": "Operator",
                 "staff_type": "Full Time",
-                "initial_salary": 10000,
+                "initial_salary": Decimal("9000"),
             }])
         if "FROM staff_attendance a" in query:
             return ResultCursor([{
                 "staff_id": 17,
-                "marked_days": 2,
-                "present_days": 1,
-                "deductions": 100,
+                "marked_days": 3,
+                "present_days": 2,
+                "deductions": Decimal("500"),
             }])
         return DashboardCursor()
 
@@ -121,31 +141,60 @@ class ExpenseWorkspaceTests(unittest.TestCase):
             )
         )
         self.assertEqual(database.statements[0][1], ("textile",))
-        self.assertTrue(
-            any(
-                "FROM tailors" in query and params == ("textile",)
-                for query, params in database.statements
-            )
-        )
-        self.assertEqual(template_context["employees"], [])
+        self.assertFalse(any("FROM tailors" in query for query, _ in database.statements))
+        self.assertNotIn("employees", template_context)
 
-    def test_expense_dashboard_shows_employee_salary_by_attendance(self):
-        database = FinanceDashboardDatabase()
+    def test_salary_tab_shows_attendance_adjusted_employee_pay(self):
+        database = SalaryDashboardDatabase()
         template_context = {}
         with patch.object(app_module, "get_db", return_value=database), patch.object(
             app_module,
             "render_template",
             side_effect=lambda template, **context: template_context.update(context) or "rendered",
         ):
-            with app_module.app.test_request_context("/expense?workspace=textile"):
+            with app_module.app.test_request_context(
+                "/expense?type=salary&workspace=textile"
+            ):
                 app_module.expense_dashboard()
 
-        self.assertEqual(template_context["employees"][0]["tailor_code"], "OP017")
-        self.assertEqual(template_context["employees"][0]["attendance_percentage"], 50)
-        self.assertEqual(
-            template_context["employees"][0]["final_salary"],
-            Decimal("4900.00"),
+        employee = template_context["salary_employees"][0]
+        self.assertEqual(employee["tailor_code"], "OP017")
+        self.assertEqual(employee["present_days"], 2)
+        self.assertEqual(employee["marked_days"], 3)
+        self.assertEqual(employee["attendance_percentage"], 66.67)
+        self.assertEqual(employee["monthly_deductions"], 500)
+        self.assertEqual(employee["final_salary"], Decimal("5500.00"))
+
+    def test_salary_payment_uses_server_calculated_attendance_adjusted_amount(self):
+        database = SalaryExpenseDatabase()
+        with patch.object(app_module, "get_db", return_value=database), patch.object(
+            app_module, "generate_expense_pdf_80mm"
+        ):
+            with app_module.app.test_request_context(
+                "/expense/add?workspace=textile",
+                method="POST",
+                data={
+                    "expense_name": "Salary payment",
+                    "salary_amount": "999999",
+                    "is_salary": "1",
+                    "staff_no": "OP017",
+                },
+            ):
+                response = app_module.expense_add()
+
+        expense_insert = next(
+            params
+            for query, params in database.statements
+            if "INSERT INTO expenses" in query
         )
+        salary_insert = next(
+            params
+            for query, params in database.statements
+            if "INSERT INTO salaries" in query
+        )
+        self.assertEqual(expense_insert[2], 7583.33)
+        self.assertEqual(salary_insert[3], 7583.33)
+        self.assertIn("workspace=textile", response.headers["Location"])
 
     def test_new_expense_is_saved_to_selected_workspace(self):
         database = VendorDatabase()

@@ -85,7 +85,7 @@ import pyodbc
 import os
 import sqlite3
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Flask, redirect, render_template, request, url_for, send_from_directory, jsonify, session, g, has_app_context, abort
 from werkzeug.utils import secure_filename
@@ -12118,16 +12118,6 @@ def expense_dashboard():
         (workspace,),
     ).fetchone()[0]
 
-    total_salary = conn.execute(
-        """
-        SELECT COALESCE(SUM(s.salary_amount), 0)
-        FROM salaries s
-        JOIN expenses e ON e.id = s.expense_id
-        WHERE e.workspace = ?
-        """,
-        (workspace,),
-    ).fetchone()[0]
-
     base_query = """
         SELECT e.id,
                e.expense_no,
@@ -12152,29 +12142,36 @@ def expense_dashboard():
     base_query += " ORDER BY e.created_at DESC"
 
     expenses = conn.execute(base_query, tuple(params)).fetchall()
-    employee_rows = conn.execute(
-        """
-        SELECT id, tailor_code, name, role, staff_type, initial_salary
-        FROM tailors
-        WHERE workspace = ?
-        ORDER BY name
-        """,
-        (workspace,),
-    ).fetchall()
-    month_start, next_month_start = current_month_bounds()
-    attendance_summary = workspace_attendance_summary(
-        conn, workspace, month_start, next_month_start
-    )
-    employees = enrich_staff_rows(employee_rows, attendance_summary)
+    salary_employees = []
+    attendance_month = ""
+    if filter_type == "salary":
+        employee_rows = conn.execute(
+            """
+            SELECT id, tailor_code, name, role, staff_type, initial_salary
+            FROM tailors
+            WHERE workspace = ?
+            ORDER BY name
+            """,
+            (workspace,),
+        ).fetchall()
+        month_start, next_month_start = current_month_bounds()
+        attendance_summary = workspace_attendance_summary(
+            conn, workspace, month_start, next_month_start
+        )
+        salary_employees = enrich_staff_rows(employee_rows, attendance_summary)
+        for employee in salary_employees:
+            attendance = attendance_summary.get(int(employee["id"]), {})
+            employee["present_days"] = int(attendance.get("present_days") or 0)
+            employee["marked_days"] = int(attendance.get("marked_days") or 0)
+        attendance_month = month_start.strftime("%B %Y")
     conn.close()
 
     return render_template(
         "expense_dashboard.html",
         total_expense=total_expense,
-        total_salary=total_salary,
         expenses=expenses,
-        employees=employees,
-        attendance_month=month_start.strftime("%B %Y"),
+        salary_employees=salary_employees,
+        attendance_month=attendance_month,
         filter_type=filter_type,
         expense_workspace=workspace,
         expense_workspace_label=workspace_display_name(workspace),
@@ -12564,29 +12561,10 @@ def expense_add():
                 selected_paid_to=paid_to,
             )
 
-        amount_text = salary_amount if is_salary else expense_amount
-        try:
-            final_amount = float(amount_text)
-            if not math.isfinite(final_amount) or final_amount < 0:
-                raise ValueError
-        except ValueError:
-            conn.close()
-            return render_template(
-                "expense_add.html",
-                error="Enter a valid non-negative amount.",
-                expense_no=expense_no,
-                staffs=staffs,
-                expense_workspace=workspace,
-                form_is_salary=is_salary,
-                selected_staff_no=request.form.get("staff_no", ""),
-                vendor_names=vendor_names,
-                selected_paid_to=paid_to,
-            )
-
         staff_no = request.form.get("staff_no", "").strip()
         if is_salary:
             staff = conn.execute(
-                "SELECT tailor_code FROM tailors "
+                "SELECT id, tailor_code, initial_salary FROM tailors "
                 "WHERE tailor_code = ? AND workspace = ? AND status IN ('Active', 'Working')",
                 (staff_no, workspace),
             ).fetchone()
@@ -12602,6 +12580,34 @@ def expense_add():
                     selected_staff_no=staff_no,
                     vendor_names=vendor_names,
                     selected_paid_to="",
+                )
+
+            month_start, next_month_start = current_month_bounds()
+            attendance = staff_month_attendance_summary(
+                conn, staff["id"], month_start, next_month_start
+            )
+            final_amount = float(
+                staff_compensation(
+                    staff["initial_salary"], dict(attendance or {})
+                )["final_salary"]
+            )
+        else:
+            try:
+                final_amount = float(expense_amount)
+                if not math.isfinite(final_amount) or final_amount < 0:
+                    raise ValueError
+            except ValueError:
+                conn.close()
+                return render_template(
+                    "expense_add.html",
+                    error="Enter a valid non-negative amount.",
+                    expense_no=expense_no,
+                    staffs=staffs,
+                    expense_workspace=workspace,
+                    form_is_salary=False,
+                    selected_staff_no=staff_no,
+                    vendor_names=vendor_names,
+                    selected_paid_to=paid_to,
                 )
 
         created_at = now_str()
@@ -12729,7 +12735,7 @@ def expense_edit(expense_id: int):
         staff_no = request.form.get("staff_no", "").strip()
         if salary:
             staff = conn.execute(
-                "SELECT tailor_code FROM tailors "
+                "SELECT id, tailor_code FROM tailors "
                 "WHERE tailor_code = ? AND workspace = ? "
                 "AND (status = 'Active' OR tailor_code = ?)",
                 (staff_no, workspace, salary["staff_no"] if salary else ""),
@@ -12760,6 +12766,17 @@ def expense_edit(expense_id: int):
                 WHERE expense_id = ?
                 """,
                 (staff_no, shift_no, amount_value, expense_id),
+            )
+            payment_period = expense["created_at"]
+            if isinstance(payment_period, str):
+                payment_period = datetime.strptime(
+                    payment_period[:10], "%Y-%m-%d"
+                ).date()
+            recalculate_salary_expenses(
+                conn,
+                workspace,
+                staff_codes=[salary["staff_no"], staff_no],
+                attendance_period=payment_period,
             )
         conn.commit()
         conn.close()
@@ -14810,6 +14827,7 @@ def orders_bulk_delete():
     return redirect(url_for("orders"))
 
 STAFF_TYPES = ("Full Time", "Part Time")
+STAFF_STATUSES = ("Active", "Working", "Inactive")
 
 
 def selected_workspace() -> str:
@@ -14853,6 +14871,8 @@ def staff_compensation(monthly_salary, attendance_summary):
     final_salary = max(prorated_salary - deductions, Decimal("0"))
     return {
         "attendance_percentage": percentage,
+        "present_days": present_days,
+        "marked_days": marked_days,
         "monthly_deductions": float(deductions),
         "final_salary": final_salary.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
     }
@@ -14885,6 +14905,76 @@ def staff_month_attendance_summary(conn, staff_id: int, month_start, next_month_
     ).fetchone()
 
 
+def salary_record_month(value):
+    if isinstance(value, datetime):
+        return date(value.year, value.month, 1)
+    if isinstance(value, date):
+        return date(value.year, value.month, 1)
+    parsed_date = date.fromisoformat(str(value)[:10])
+    return date(parsed_date.year, parsed_date.month, 1)
+
+
+def month_bounds(month_start):
+    if month_start.month == 12:
+        return month_start, month_start.replace(year=month_start.year + 1, month=1)
+    return month_start, month_start.replace(month=month_start.month + 1)
+
+
+def recalculate_salary_expenses(
+    conn,
+    workspace: str,
+    staff_ids=None,
+    staff_codes=None,
+    attendance_period=None,
+):
+    query = """
+        SELECT s.expense_id, s.staff_no, e.created_at,
+               t.id AS staff_id, t.initial_salary
+        FROM salaries s
+        JOIN expenses e ON e.id = s.expense_id
+        JOIN tailors t
+          ON t.tailor_code = s.staff_no AND t.workspace = e.workspace
+        WHERE e.workspace = ?
+    """
+    params = [workspace]
+    if staff_ids is not None:
+        if not staff_ids:
+            return
+        query += " AND t.id IN ({})".format(", ".join("?" for _ in staff_ids))
+        params.extend(staff_ids)
+    if staff_codes is not None:
+        if not staff_codes:
+            return
+        query += " AND s.staff_no IN ({})".format(", ".join("?" for _ in staff_codes))
+        params.extend(staff_codes)
+
+    month_filter = salary_record_month(attendance_period) if attendance_period else None
+    salary_rows = conn.execute(query, tuple(params)).fetchall()
+    attendance_cache = {}
+    for row in salary_rows:
+        payment_month = salary_record_month(row["created_at"])
+        if month_filter and payment_month != month_filter:
+            continue
+        cache_key = (int(row["staff_id"]), payment_month)
+        if cache_key not in attendance_cache:
+            month_start, next_month_start = month_bounds(payment_month)
+            attendance = staff_month_attendance_summary(
+                conn, cache_key[0], month_start, next_month_start
+            )
+            attendance_cache[cache_key] = dict(attendance or {})
+        salary_amount = staff_compensation(
+            row["initial_salary"], attendance_cache[cache_key]
+        )["final_salary"]
+        conn.execute(
+            "UPDATE expenses SET amount = ? WHERE id = ? AND workspace = ?",
+            (salary_amount, row["expense_id"], workspace),
+        )
+        conn.execute(
+            "UPDATE salaries SET salary_amount = ? WHERE expense_id = ?",
+            (salary_amount, row["expense_id"]),
+        )
+
+
 def workspace_attendance_summary(conn, workspace: str, month_start, next_month_start):
     rows = conn.execute(
         """
@@ -14914,13 +15004,22 @@ def validate_staff_form():
     }
     if not fields["name"] or not fields["role"] or not fields["phone"]:
         return None, "Name, role, and phone are required."
+    if len(fields["name"]) > 255 or len(fields["role"]) > 100 or len(fields["phone"]) > 50:
+        return None, "Name, role, or phone exceeds the supported length."
     if not is_valid_phone(fields["phone"]):
         return None, "Phone number can contain only digits and leading +."
+    if fields["status"] not in STAFF_STATUSES:
+        return None, "Select a valid staff status."
     if fields["staff_type"] not in STAFF_TYPES:
         return None, "Select a valid staff type."
     try:
         salary = Decimal(fields["initial_salary"])
-        if not salary.is_finite() or salary < 0:
+        if (
+            not salary.is_finite()
+            or salary < 0
+            or salary > Decimal("9999999999.99")
+            or salary != salary.quantize(Decimal("0.01"))
+        ):
             raise InvalidOperation
     except (InvalidOperation, ValueError):
         return None, "Enter a valid non-negative initial salary."
@@ -15038,17 +15137,24 @@ def attendance_save():
         return _attendance_page(
             workspace, attendance_date, error="No employees were submitted for attendance."
         )
+    try:
+        normalized_staff_ids = [int(raw_staff_id) for raw_staff_id in staff_ids]
+    except ValueError:
+        return _attendance_page(
+            workspace, attendance_date, error="Invalid employee selected."
+        )
+    if any(staff_id < 1 for staff_id in normalized_staff_ids):
+        return _attendance_page(
+            workspace, attendance_date, error="Invalid employee selected."
+        )
+    if len(set(normalized_staff_ids)) != len(normalized_staff_ids):
+        return _attendance_page(
+            workspace, attendance_date, error="An employee was submitted more than once."
+        )
 
     conn = get_db()
     try:
-        for raw_staff_id in staff_ids:
-            try:
-                staff_id = int(raw_staff_id)
-            except ValueError:
-                conn.rollback()
-                return _attendance_page(
-                    workspace, attendance_date, error="Invalid employee selected."
-                )
+        for staff_id in normalized_staff_ids:
             employee = conn.execute(
                 "SELECT id FROM tailors WHERE id = ? AND workspace = ? "
                 "AND status IN ('Active', 'Working')",
@@ -15068,7 +15174,12 @@ def attendance_save():
             raw_deduction = request.form.get(f"deduction_amount_{staff_id}", "0").strip() or "0"
             try:
                 deduction = Decimal(raw_deduction)
-                if not deduction.is_finite() or deduction < 0:
+                if (
+                    not deduction.is_finite()
+                    or deduction < 0
+                    or deduction > Decimal("9999999999.99")
+                    or deduction != deduction.quantize(Decimal("0.01"))
+                ):
                     raise InvalidOperation
                 if deduction_applied and deduction <= 0:
                     raise InvalidOperation
@@ -15077,10 +15188,17 @@ def attendance_save():
                 return _attendance_page(
                     workspace, attendance_date, error="Enter a positive amount for each applied deduction."
                 )
+            if status == "Absent" and not deduction_applied:
+                conn.rollback()
+                return _attendance_page(
+                    workspace,
+                    attendance_date,
+                    error="A deduction must be applied for an absent employee.",
+                )
             conn.execute(
                 """
                 IF EXISTS (
-                    SELECT 1 FROM staff_attendance
+                    SELECT 1 FROM staff_attendance WITH (UPDLOCK, HOLDLOCK)
                     WHERE staff_id = ? AND attendance_date = ?
                 )
                 BEGIN
@@ -15110,6 +15228,12 @@ def attendance_save():
                     deduction if deduction_applied else Decimal("0"),
                 ),
             )
+        recalculate_salary_expenses(
+            conn,
+            workspace,
+            staff_ids=normalized_staff_ids,
+            attendance_period=attendance_date,
+        )
         conn.commit()
     except Exception:
         conn.rollback()
@@ -15315,6 +15439,9 @@ def tailor_edit(tailor_id):
                 tailor_id,
                 workspace,
             ),
+        )
+        recalculate_salary_expenses(
+            conn, workspace, staff_codes=[staff_code]
         )
         conn.commit()
         conn.close()

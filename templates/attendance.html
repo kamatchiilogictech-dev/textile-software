@@ -1,104 +1,630 @@
+
 {% extends "base.html" %}
 {% block content %}
+
 <style>
-  .attendance-grid { display:grid; gap:12px; }
-  .attendance-row {
-    display:grid;
-    grid-template-columns: 90px minmax(150px,1.3fr) minmax(130px,1fr) 120px minmax(220px,1.2fr);
-    gap:12px; align-items:center; padding:14px; border-bottom:1px solid #e8edf3;
-  }
-  .attendance-head { font-weight:700; color:#526078; }
-  .attendance-toggle { display:flex; gap:7px; }
-  .attendance-toggle input { position:absolute; opacity:0; pointer-events:none; }
-  .attendance-toggle label {
-    cursor:pointer; padding:7px 14px; border:1px solid #d8c9c9;
-    border-radius:999px; background:#fff; user-select:none;
-  }
-  .attendance-toggle input[value="Present"]:checked + label { background:#16a34a; border-color:#16a34a; color:#fff; }
-  .attendance-toggle input[value="Absent"]:checked + label { background:#dc2626; border-color:#dc2626; color:#fff; }
-  .deduction-fields { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-  .deduction-fields input[type="number"] { max-width:130px; }
-  @media(max-width:850px) {
-    .attendance-head { display:none; }
-    .attendance-row { grid-template-columns:1fr 1fr; }
-    .attendance-row > * { min-width:0; }
-    .attendance-toggle, .deduction-fields { grid-column:1 / -1; }
-  }
+/* ==============================
+   ATTENDANCE PAGE
+============================== */
+
+.attendance-card {
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.attendance-form {
+    width: 100%;
+}
+
+/* Date toolbar */
+
+.attendance-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 14px 16px 18px;
+    flex-wrap: wrap;
+}
+
+.attendance-date {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.attendance-date label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.attendance-date input {
+    height: 36px;
+    min-width: 160px;
+    padding: 6px 10px;
+    border: 1px solid #dce3ec;
+    border-radius: 7px;
+}
+
+/* Table wrapper */
+
+.attendance-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.attendance-grid {
+    width: 100%;
+    min-width: 1000px;
+}
+
+/* Grid columns */
+
+.attendance-row {
+    display: grid;
+
+    grid-template-columns:
+        90px
+        minmax(130px, 1.3fr)
+        minmax(120px, 1.1fr)
+        110px
+        minmax(150px, 1fr)
+        minmax(270px, 1.5fr);
+
+    align-items: center;
+    gap: 12px;
+
+    padding: 14px 16px;
+    box-sizing: border-box;
+
+    border-bottom: 1px solid #e9edf3;
+}
+
+/* Table header */
+
+.attendance-head {
+    min-height: 48px;
+    background: #f8fafc;
+    color: #526078;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Employee row */
+
+.attendance-row:not(.attendance-head) {
+    min-height: 100px;
+    font-size: 13px;
+    color: #334155;
+}
+
+.attendance-row > div {
+    min-width: 0;
+}
+
+.attendance-row strong {
+    color: #24344d;
+    font-weight: 700;
+}
+
+/* Section labels */
+
+.attendance-section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+/* Present / Absent toggle */
+
+.attendance-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.attendance-toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.attendance-toggle label {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+
+    min-width: 60px;
+    padding: 7px 13px;
+
+    border: 1px solid #dce3ec;
+    border-radius: 20px;
+
+    background: #fff;
+    color: #475569;
+
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.attendance-toggle input[value="Present"]:checked + label {
+    background: #16a34a;
+    border-color: #16a34a;
+    color: white;
+}
+
+.attendance-toggle input[value="Absent"]:checked + label {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: white;
+}
+
+.attendance-toggle input:focus-visible + label {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* Deduction section */
+
+.deduction-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    width: 100%;
+    padding: 10px 12px;
+
+    box-sizing: border-box;
+
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.deduction-check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.deduction-check input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #2563eb;
+}
+
+.deduction-amount {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.deduction-amount label {
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.deduction-amount input {
+    width: 110px;
+    height: 33px;
+
+    padding: 5px 9px;
+    box-sizing: border-box;
+
+    border: 1px solid #dce3ec;
+    border-radius: 6px;
+    outline: none;
+}
+
+.deduction-amount input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59,130,246,.1);
+}
+
+.deduction-amount input:disabled {
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+/* Save button */
+
+.attendance-save {
+    display: flex;
+    justify-content: flex-end;
+    padding: 15px 16px;
+}
+
+.attendance-save .btn {
+    min-width: 125px;
+}
+
+/* Empty state */
+
+.attendance-empty {
+    padding: 25px 16px;
+}
+
+/* Responsive */
+
+@media(max-width: 850px) {
+    .attendance-grid {
+        min-width: 1000px;
+    }
+}
+
+@media(max-width: 500px) {
+    .attendance-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .attendance-toolbar > button {
+        align-self: flex-end;
+    }
+}
 </style>
 
+
+<!-- PAGE HEADER -->
+
 <div class="page-head">
-  <div>
-    <h1>{{ employee_workspace_label }} Attendance</h1>
-    <p>Record each employee's attendance and optional monthly salary deduction.</p>
-  </div>
-  <a class="btn ghost" href="{{ url_for('tailors', workspace=employee_workspace) }}">Staff details</a>
+    <div>
+        <h1>{{ employee_workspace_label }} Attendance</h1>
+        <p>Record employee attendance and salary deductions.</p>
+    </div>
+
+    <a class="btn ghost"
+       href="{{ url_for('tailors', workspace=employee_workspace) }}">
+        Staff details
+    </a>
 </div>
 
-{% if error %}<div class="alert">{{ error }}</div>{% endif %}
-{% if saved %}<div class="alert">Attendance saved.</div>{% endif %}
 
-<section class="card">
-  <form method="post" action="{{ url_for('attendance_save', workspace=employee_workspace) }}">
-    <div class="table-toolbar">
-      <label for="attendance-date"><strong>Date</strong></label>
-      <input class="filter-input" type="date" id="attendance-date" name="attendance_date"
-             value="{{ att_date }}" max="{{ today_iso }}" required>
-      <button class="btn primary" type="submit">Save attendance</button>
+{% if error %}
+<div class="alert">{{ error }}</div>
+{% endif %}
+
+{% if saved %}
+<div class="alert">Attendance saved.</div>
+{% endif %}
+
+
+<section class="card attendance-card">
+
+<form class="attendance-form"
+      method="post"
+      action="{{ url_for('attendance_save', workspace=employee_workspace) }}">
+
+    <!-- DATE TOOLBAR -->
+
+    <div class="attendance-toolbar">
+
+        <div class="attendance-date">
+
+            <label for="attendance-date">Date</label>
+
+            <input class="filter-input"
+                   type="date"
+                   id="attendance-date"
+                   name="attendance_date"
+                   value="{{ att_date }}"
+                   max="{{ today_iso }}"
+                   required>
+
+        </div>
+
+        {% if staff %}
+        <button class="btn primary" type="submit">
+            Save attendance
+        </button>
+        {% endif %}
+
     </div>
+
 
     {% if staff %}
-    <div class="attendance-grid">
-      <div class="attendance-row attendance-head">
-        <div>Employee ID</div><div>Name</div><div>Role</div><div>Staff type</div><div>Attendance / deduction</div>
-      </div>
-      {% for employee in staff %}
-      {% set rec = employee %}
-      <div class="attendance-row">
-        <input type="hidden" name="staff_ids" value="{{ employee.id }}">
-        <div><strong>{{ employee.tailor_code }}</strong></div>
-        <div>{{ employee.name }}</div>
-        <div>{{ employee.role }}</div>
-        <div>{{ employee.staff_type }}</div>
-        <div>
-          <div class="attendance-toggle" role="group" aria-label="Attendance for {{ employee.name }}">
-            {% for status in ["Present", "Absent"] %}
-            <input id="attendance-{{ employee.id }}-{{ status|lower }}" type="radio"
-                   name="status_{{ employee.id }}" value="{{ status }}"
-                   {% if (rec.status or "Present") == status %}checked{% endif %} required>
-            <label for="attendance-{{ employee.id }}-{{ status|lower }}">{{ status }}</label>
+
+    <div class="attendance-table-wrapper">
+
+        <div class="attendance-grid">
+
+            <!-- COLUMN HEADINGS -->
+
+            <div class="attendance-row attendance-head">
+
+                <div>Employee ID</div>
+
+                <div>Name</div>
+
+                <div>Role</div>
+
+                <div>Staff type</div>
+
+                <div>Attendance</div>
+
+                <div>Salary deduction</div>
+
+            </div>
+
+
+            <!-- EMPLOYEE RECORDS -->
+
+            {% for employee in staff %}
+
+            {% set rec = employee %}
+
+            <div class="attendance-row">
+
+                <input type="hidden"
+                       name="staff_ids"
+                       value="{{ employee.id }}">
+
+                <!-- EMPLOYEE ID -->
+
+                <div>
+                    <strong>{{ employee.tailor_code }}</strong>
+                </div>
+
+                <!-- NAME -->
+
+                <div>
+                    {{ employee.name }}
+                </div>
+
+                <!-- ROLE -->
+
+                <div>
+                    {{ employee.role }}
+                </div>
+
+                <!-- STAFF TYPE -->
+
+                <div>
+                    {{ employee.staff_type }}
+                </div>
+
+
+                <!-- 1. ATTENDANCE -->
+
+                <div class="attendance-section">
+
+                    <span class="section-label">
+                        Attendance status
+                    </span>
+
+                    <div class="attendance-toggle"
+                         role="group"
+                         aria-label="Attendance for {{ employee.name }}">
+
+                        <input
+                            id="attendance-{{ employee.id }}-present"
+                            type="radio"
+                            name="status_{{ employee.id }}"
+                            value="Present"
+                            {% if (rec.status or "Present") == "Present" %}checked{% endif %}
+                            required>
+
+                        <label for="attendance-{{ employee.id }}-present">
+                            Present
+                        </label>
+
+
+                        <input
+                            id="attendance-{{ employee.id }}-absent"
+                            type="radio"
+                            name="status_{{ employee.id }}"
+                            value="Absent"
+                            {% if rec.status == "Absent" %}checked{% endif %}>
+
+                        <label for="attendance-{{ employee.id }}-absent">
+                            Absent
+                        </label>
+
+                    </div>
+
+                </div>
+
+
+                <!-- 2. SALARY DEDUCTION -->
+
+                <div class="deduction-section">
+
+                    <span class="section-label">
+                        Deduction details
+                    </span>
+
+                    <label class="deduction-check">
+
+                        <input
+                            type="checkbox"
+                            id="deduction-check-{{ employee.id }}"
+                            name="deduction_applied_{{ employee.id }}"
+                            value="1"
+                            {% if rec.deduction_applied or rec.status == "Absent" %}checked{% endif %}>
+
+                        Apply deduction
+
+                    </label>
+
+
+                    <div class="deduction-amount">
+
+                        <label for="deduction-amount-{{ employee.id }}">
+                            Amount (₹)
+                        </label>
+
+                        <input
+                            type="number"
+                            id="deduction-amount-{{ employee.id }}"
+                            name="deduction_amount_{{ employee.id }}"
+                            min="0"
+                            step="0.01"
+                            value="{{ rec.deduction_amount if rec.deduction_applied else '' }}"
+                            placeholder="Enter amount">
+
+                    </div>
+
+                </div>
+
+            </div>
+
             {% endfor %}
-          </div>
-          <div class="deduction-fields">
-            <label>
-              <input type="checkbox" name="deduction_applied_{{ employee.id }}" value="1"
-                     {% if rec.deduction_applied %}checked{% endif %}>
-              Apply deduction
-            </label>
-            <label>
-              Amount
-              <input type="number" name="deduction_amount_{{ employee.id }}" min="0" step="0.01"
-                     value="{{ rec.deduction_amount if rec.deduction_applied else '' }}">
-            </label>
-          </div>
+
         </div>
-      </div>
-      {% endfor %}
+
     </div>
-    <div class="actions" style="margin-top:16px;">
-      <button class="btn primary" type="submit">Save attendance</button>
-    </div>
+
+
     {% else %}
-    <p class="muted">No active employees in this workspace. <a class="link" href="{{ url_for('tailor_add', workspace=employee_workspace) }}">Add employee</a> to start recording attendance.</p>
+
+    <div class="attendance-empty">
+
+        <p class="muted">
+
+            No active employees in this workspace.
+
+            <a class="link"
+               href="{{ url_for('tailor_add', workspace=employee_workspace) }}">
+                Add employee
+            </a>
+            to start recording attendance.
+
+        </p>
+
+    </div>
+
     {% endif %}
-  </form>
+
+</form>
+
 </section>
 
+
+<!-- ATTENDANCE AND DEDUCTION LOGIC -->
+
 <script>
-document.getElementById("attendance-date")?.addEventListener("change", function () {
-  if (!this.value) return;
-  const url = new URL(window.location.href);
-  url.searchParams.set("date", this.value);
-  window.location.href = url.toString();
+
+document.querySelectorAll('.attendance-row:not(.attendance-head)').forEach(row => {
+
+    const attendanceRadios = row.querySelectorAll(
+        'input[type="radio"]'
+    );
+
+    const deductionCheckbox = row.querySelector(
+        'input[type="checkbox"]'
+    );
+
+    const amountInput = row.querySelector(
+        'input[type="number"]'
+    );
+
+
+    function updateDeduction() {
+
+        const selectedAttendance = row.querySelector(
+            'input[type="radio"]:checked'
+        );
+
+        const isAbsent = selectedAttendance?.value === 'Absent';
+
+
+        // Automatically enable deduction for absent employees
+
+        if (isAbsent) {
+            deductionCheckbox.checked = true;
+        }
+
+
+        // Keep checkbox enabled so its value is submitted to Flask
+
+        deductionCheckbox.disabled = false;
+
+
+        // Amount is enabled only when deduction is checked
+
+        amountInput.disabled = !deductionCheckbox.checked;
+
+        amountInput.required = deductionCheckbox.checked;
+
+
+        // Visual feedback
+
+        amountInput.style.background = deductionCheckbox.checked
+            ? '#ffffff'
+            : '#f1f5f9';
+
+    }
+
+
+    // Attendance change
+
+    attendanceRadios.forEach(radio => {
+
+        radio.addEventListener('change', updateDeduction);
+
+    });
+
+
+    // Manual deduction checkbox change
+
+    deductionCheckbox.addEventListener('change', function () {
+
+        const selectedAttendance = row.querySelector(
+            'input[type="radio"]:checked'
+        );
+
+        // An absent employee must have deduction applied
+
+        if (selectedAttendance?.value === 'Absent') {
+            this.checked = true;
+        }
+
+        updateDeduction();
+
+    });
+
+
+    // Initial state
+
+    updateDeduction();
+
 });
+
+
+// Date change
+
+document.getElementById("attendance-date")?.addEventListener("change", function () {
+
+    if (!this.value) return;
+
+    const url = new URL(window.location.href);
+
+    url.searchParams.set("date", this.value);
+
+    window.location.href = url.toString();
+
+});
+
 </script>
+
 {% endblock %}

@@ -169,8 +169,10 @@
       </div> -->
     </div>
     <input type="hidden" name="total_amount" id="total-amount-input" value="0" />
-    <input type="hidden" name="gst_type" id="gst-type-input" value="percent" />
-    <input type="hidden" id="gst-input" value="{{ app_setting('default_gst_percent', '0') }}" />
+    <input type="hidden" name="gst_type" id="gst-type-input"
+      value="{{ 'amount' if app_setting('gst_value_mode', 'percent') == 'amount' else 'percent' }}" />
+    <input type="hidden" id="gst-input"
+      value="{% if app_setting('gst_value_mode', 'percent') == 'amount' %}{{ app_setting('default_gst_amount', '0') }}{% else %}{{ app_setting('default_gst_percent', '0') }}{% endif %}" />
     <input type="hidden" name="taxable_amount" id="taxable-amount-input" value="0" />
     <input type="hidden" name="gst_percent" id="gst-percent-input" value="0" />
     <input type="hidden" name="gst_amount" id="gst-amount-input" value="0" />

@@ -17,7 +17,17 @@
       <div><span>Division</span><strong>{{ employee_division }}</strong></div>
       <div><span>Role</span><strong>{{ tailor.role or "-" }}</strong></div>
       <div><span>Staff Type</span><strong>{{ tailor.staff_type }}</strong></div>
-      <div><span>Attendance ({{ attendance_month }})</span><strong>{{ '%.2f'|format(employee_compensation.attendance_percentage) ~ '%' if employee_compensation.attendance_percentage is not none else 'Not recorded' }}</strong></div>
+      <div>
+        <span>Attendance ({{ attendance_month }})</span>
+        <strong>{{ '%.2f'|format(employee_compensation.attendance_percentage) ~ '%' if employee_compensation.attendance_percentage is not none else 'Not recorded' }}</strong>
+        <small class="muted d-block">
+          {% if employee_compensation.marked_days %}
+          {{ employee_compensation.present_days }} / {{ employee_compensation.marked_days }} days recorded
+          {% else %}
+          No attendance records
+          {% endif %}
+        </small>
+      </div>
       <div><span>Monthly Salary</span><strong>₹ {{ tailor.initial_salary|inr(2) }}</strong></div>
       <div><span>Final Salary</span><strong>₹ {{ employee_compensation.final_salary|inr(2) }}</strong></div>
       <div><span>Phone</span><strong>{{ tailor.phone }}</strong></div>

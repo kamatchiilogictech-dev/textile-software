@@ -1,9 +1,10 @@
 import unittest
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from unittest.mock import patch
 
 import app as app_module
+from flask import session
 from werkzeug.exceptions import NotFound
 
 
@@ -66,6 +67,30 @@ class SalaryDatabase(RecordingDatabase):
         return RecordingCursor()
 
 
+class StaffDetailDatabase(RecordingDatabase):
+    def execute(self, query, params=()):
+        self.statements.append((query, params))
+        if "SELECT * FROM tailors WHERE id = ?" in query:
+            return RecordingCursor([{
+                "id": 17,
+                "tailor_code": "OP017",
+                "name": "Asha",
+                "role": "Operator",
+                "phone": "9876543210",
+                "status": "Active",
+                "staff_type": "Full Time",
+                "initial_salary": Decimal("12000"),
+                "joining_date": date(2026, 1, 15),
+            }])
+        if "FROM staff_attendance" in query:
+            return RecordingCursor([{
+                "marked_days": 3,
+                "present_days": 2,
+                "deductions": Decimal("500"),
+            }])
+        return RecordingCursor()
+
+
 class EmployeeEditDatabase(RecordingDatabase):
     def execute(self, query, params=()):
         self.statements.append((query, params))
@@ -84,7 +109,73 @@ class EmployeeEditDatabase(RecordingDatabase):
         return RecordingCursor()
 
 
+class SalaryRecalculationDatabase(RecordingDatabase):
+    def execute(self, query, params=()):
+        self.statements.append((query, params))
+        if "FROM salaries s" in query:
+            return RecordingCursor([{
+                "expense_id": 41,
+                "staff_no": "OP017",
+                "created_at": datetime(2026, 1, 15, 10, 30),
+                "staff_id": 17,
+                "initial_salary": Decimal("10000"),
+            }])
+        if "FROM staff_attendance" in query:
+            return RecordingCursor([{
+                "marked_days": 2,
+                "present_days": 1,
+                "deductions": Decimal("100"),
+            }])
+        return RecordingCursor()
+
+
 class StaffWorkspaceTests(unittest.TestCase):
+    def test_sidebar_has_separate_staff_and_attendance_links_for_each_workspace(self):
+        with patch.object(app_module, "get_setting", return_value=""):
+            with app_module.app.test_request_context("/"):
+                session.update({
+                    "is_authenticated": True,
+                    "is_super_admin": True,
+                    "workspace_mode": "both",
+                })
+                rendered = app_module.render_template("base.html")
+
+        self.assertNotIn('<details class="nav-group"', rendered)
+        self.assertEqual(rendered.count(">Expenses</span>"), 2)
+        for workspace in ("textile", "showroom"):
+            self.assertIn(f'href="/tailors?workspace={workspace}"', rendered)
+            self.assertIn(f'href="/attendance?workspace={workspace}"', rendered)
+
+    def test_attendance_form_has_only_one_save_button(self):
+        with patch.object(app_module, "get_setting", return_value=""):
+            with app_module.app.test_request_context("/attendance?workspace=textile"):
+                session.update({
+                    "is_authenticated": True,
+                    "is_super_admin": True,
+                    "workspace_mode": "textile",
+                })
+                rendered = app_module.render_template(
+                    "attendance.html",
+                    staff=[{
+                        "id": 17,
+                        "tailor_code": "OP017",
+                        "name": "Asha",
+                        "role": "Operator",
+                        "staff_type": "Full Time",
+                        "status": "Present",
+                        "deduction_applied": False,
+                        "deduction_amount": 0,
+                    }],
+                    att_date="2026-12-17",
+                    today_iso="2026-12-17",
+                    saved=False,
+                    error="",
+                    employee_workspace="textile",
+                    employee_workspace_label="Textile Manufacturing",
+                )
+
+        self.assertEqual(rendered.lower().count("save attendance"), 1)
+
     def test_staff_list_filters_to_selected_workspace(self):
         for workspace in ("textile", "showroom"):
             database = RecordingDatabase()
@@ -165,7 +256,27 @@ class StaffWorkspaceTests(unittest.TestCase):
             if "IF EXISTS" in query
         )
         self.assertEqual(upsert[1][2:5], ("Absent", True, Decimal("250.00")))
+        self.assertTrue(any("FROM salaries s" in query for query, _ in database.statements))
         self.assertIn("workspace=textile", response.headers["Location"])
+
+    def test_absent_staff_cannot_be_saved_without_a_deduction(self):
+        database = AttendanceDatabase()
+        form = {
+            "attendance_date": date.today().isoformat(),
+            "staff_ids": "17",
+            "status_17": "Absent",
+            "deduction_amount_17": "0",
+        }
+        with patch.object(app_module, "get_db", return_value=database), patch.object(
+            app_module, "render_template", return_value="rendered"
+        ):
+            with app_module.app.test_request_context(
+                "/attendance/save?workspace=textile", method="POST", data=form
+            ):
+                response = app_module.attendance_save()
+
+        self.assertEqual(response, "rendered")
+        self.assertFalse(any("IF EXISTS" in query for query, _ in database.statements))
 
     def test_staff_salary_api_subtracts_current_month_attendance_deductions(self):
         database = SalaryDatabase()
@@ -198,6 +309,47 @@ class StaffWorkspaceTests(unittest.TestCase):
 
         self.assertIsNone(compensation["attendance_percentage"])
         self.assertEqual(compensation["final_salary"], Decimal("10000.00"))
+
+    def test_staff_detail_percentage_uses_saved_attendance_records(self):
+        database = StaffDetailDatabase()
+        template_context = {}
+        with patch.object(app_module, "get_db", return_value=database), patch.object(
+            app_module,
+            "render_template",
+            side_effect=lambda template, **context: template_context.update(context) or "rendered",
+        ):
+            with app_module.app.test_request_context("/tailors/17?workspace=textile"):
+                app_module.tailor_detail(17)
+
+        compensation = template_context["employee_compensation"]
+        self.assertEqual(compensation["present_days"], 2)
+        self.assertEqual(compensation["marked_days"], 3)
+        self.assertEqual(compensation["attendance_percentage"], 66.67)
+        self.assertEqual(compensation["final_salary"], Decimal("7500.00"))
+        self.assertTrue(any("FROM staff_attendance" in query for query, _ in database.statements))
+
+    def test_salary_expenses_recalculate_from_attendance_in_payment_month(self):
+        database = SalaryRecalculationDatabase()
+
+        app_module.recalculate_salary_expenses(
+            database,
+            "textile",
+            staff_ids=[17],
+            attendance_period=date(2026, 1, 20),
+        )
+
+        expense_update = next(
+            params
+            for query, params in database.statements
+            if "UPDATE expenses SET amount" in query
+        )
+        salary_update = next(
+            params
+            for query, params in database.statements
+            if "UPDATE salaries SET salary_amount" in query
+        )
+        self.assertEqual(expense_update, (Decimal("4900.00"), 41, "textile"))
+        self.assertEqual(salary_update, (Decimal("4900.00"), 41))
 
     def test_employee_detail_cannot_read_other_workspace_record(self):
         database = RecordingDatabase()
@@ -250,6 +402,7 @@ class StaffWorkspaceTests(unittest.TestCase):
             if "UPDATE salaries SET staff_no" in query
         )
         self.assertEqual(salary_update[1], ("M001", "OP017"))
+        self.assertTrue(any("FROM salaries s" in query for query, _ in database.statements))
         self.assertIn("workspace=textile", response.headers["Location"])
 
     def test_staff_form_rejects_negative_salary(self):

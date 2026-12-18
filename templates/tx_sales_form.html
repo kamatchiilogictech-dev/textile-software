@@ -10,14 +10,15 @@
 
 <form method="post" id="txForm">
   {% if error %}<div class="tx-alert">{{ error }}</div>{% endif %}
+  {% if not products %}<div class="tx-alert">No fabric stock records are available. Add a fabric in Fabric Management before creating a sales order.</div>{% endif %}
   <section class="tx-panel">
     <h3><i class="bi bi-person-lines-fill"></i> Order Details</h3>
     <div class="tx-form-grid">
       <label>Order ID<input type="text" value="{{ order.order_no if order else next_no }}" readonly></label>
-      <label>Customer Name<input type="text" name="customer_name" list="txCustomers" required value="{{ order.customer_name if order else request.form.get('customer_name', '') }}">
+      <label>Customer Name<input type="text" name="customer_name" list="txCustomers" required value="{{ request.form.get('customer_name') if request.method == 'POST' else (order.customer_name if order else '') }}">
         <datalist id="txCustomers">{% for c in customers %}<option value="{{ c.customer_name }}">{% endfor %}</datalist></label>
-      <label>Order Date<input type="date" name="order_date" value="{{ order.order_date.isoformat() if order and order.order_date else today }}"></label>
-      <label>Status<select name="status">{% for s in statuses %}<option {% if order and order.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+      <label>Order Date<input type="date" name="order_date" value="{{ request.form.get('order_date') if request.method == 'POST' else (order.order_date.isoformat() if order and order.order_date else today) }}"></label>
+      <label>Status<select name="status">{% for s in statuses %}<option {% if (request.form.get('status') if request.method == 'POST' else (order.status if order else 'Pending')) == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select><small>Delivered orders deduct the selected fabric stock.</small></label>
     </div>
   </section>
 
@@ -28,7 +29,16 @@
       <tbody>
         {% for it in items %}
         <tr><td class="tx-no"></td>
-          <td><input name="product[]" list="txProducts" value="{{ it.product }}"></td>
+          <td><select name="product_id[]" required>
+            <option value="">Select fabric variant</option>
+            {% if it.product and not it.product_id %}<option value="" selected>Legacy item: {{ it.product }}</option>{% endif %}
+            {% for p in products %}
+            <option value="{{ p.id }}" data-rate="{{ p.rate }}" {% if it.product_id|string == p.id|string %}selected{% endif %}>
+              {% if p.code %}{{ p.code }} - {% endif %}{{ p.name }}{% if p.fabric_type %} - {{ p.fabric_type }}{% endif %}{% if p.color %} - {{ p.color }}{% endif %}
+              ({{ p.stock_qty|inr(2) }} {{ p.uom or 'units' }})
+            </option>
+            {% endfor %}
+          </select></td>
           <td><input name="qty[]" type="number" step="0.001" min="0" value="{{ it.qty }}"></td>
           <td><input name="rate[]" type="number" step="0.01" min="0" value="{{ it.rate }}"></td>
           <td><input class="tx-amt" readonly></td>
@@ -36,7 +46,6 @@
         {% endfor %}
       </tbody>
     </table></div>
-    <datalist id="txProducts">{% for p in products %}<option value="{{ p.name }}" data-rate="{{ p.rate }}">{% endfor %}</datalist>
     <div class="tx-total">
       <button type="button" class="btn primary" id="txAdd">+ Add Item</button>
       <div>Total Amount : <strong>&#8377; <span id="txTotal">0.00</span></strong></div>
@@ -54,12 +63,34 @@
 <script>
 (function () {
   var body = document.querySelector("#txItems tbody"), totalEl = document.getElementById("txTotal");
-  var rates = {}; document.querySelectorAll("#txProducts option").forEach(function (o) { rates[o.value] = o.dataset.rate; });
+  var products = [
+    {% for p in products %}
+    {% set product_label = ((p.code ~ ' - ') if p.code else '') ~ p.name %}
+    {% if p.fabric_type %}{% set product_label = product_label ~ ' - ' ~ p.fabric_type %}{% endif %}
+    {% if p.color %}{% set product_label = product_label ~ ' - ' ~ p.color %}{% endif %}
+    {% set product_label = product_label ~ ' (' ~ (p.stock_qty|inr(2)) ~ ' ' ~ (p.uom or 'units') ~ ')' %}
+    {
+      id: {{ p.id|tojson }},
+      label: {{ product_label|tojson }},
+      rate: {{ (p.rate or 0)|float|tojson }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ];
   function rowHtml() {
-    return '<tr><td class="tx-no"></td><td><input name="product[]" list="txProducts"></td>' +
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td class="tx-no"></td><td><select name="product_id[]" required><option value="">Select fabric variant</option></select></td>' +
       '<td><input name="qty[]" type="number" step="0.001" min="0" value="1"></td>' +
       '<td><input name="rate[]" type="number" step="0.01" min="0" value="0"></td>' +
-      '<td><input class="tx-amt" readonly></td><td><button type="button" class="tx-rm" title="Remove"><i class="bi bi-x-circle"></i></button></td></tr>';
+      '<td><input class="tx-amt" readonly></td><td><button type="button" class="tx-rm" title="Remove"><i class="bi bi-x-circle"></i></button></td>';
+    var select = tr.querySelector('[name="product_id[]"]');
+    products.forEach(function (product) {
+      var option = document.createElement("option");
+      option.value = product.id;
+      option.textContent = product.label;
+      option.dataset.rate = product.rate;
+      select.appendChild(option);
+    });
+    return tr;
   }
   function recalc() {
     var t = 0;
@@ -70,11 +101,13 @@
     });
     totalEl.textContent = t.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-  function add() { body.insertAdjacentHTML("beforeend", rowHtml()); recalc(); }
+  function add() { body.appendChild(rowHtml()); recalc(); }
   document.getElementById("txAdd").addEventListener("click", add);
-  body.addEventListener("input", function (e) {
-    if (e.target.name === "product[]" && rates[e.target.value]) {
-      var r = e.target.closest("tr").querySelector('[name="rate[]"]'); if (!parseFloat(r.value)) r.value = rates[e.target.value];
+  body.addEventListener("input", recalc);
+  body.addEventListener("change", function (e) {
+    if (e.target.name === "product_id[]") {
+      var rate = e.target.selectedOptions[0].dataset.rate;
+      if (rate) e.target.closest("tr").querySelector('[name="rate[]"]').value = rate;
     }
     recalc();
   });

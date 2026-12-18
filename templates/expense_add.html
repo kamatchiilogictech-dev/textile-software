@@ -113,16 +113,21 @@ function loadStaffInfo() {
 
   if (!staffCode) {
     nameInput.value = "";
+    amountInput.value = "";
     nameView.value = "";
     phoneView.value = "";
     roleView.value = "";
     statusView.value = "";
     box.style.display = "none";
+    salaryEstimate.hidden = true;
     return;
   }
 
   fetch(`/api/staff/${staffCode}?workspace={{ expense_workspace }}`)
-    .then(res => res.json())
+    .then(res => {
+      if (!res.ok) throw new Error("Could not load staff details.");
+      return res.json();
+    })
     .then(data => {
       nameInput.value = data.name || "";
       nameView.value = data.name || "";
@@ -139,6 +144,13 @@ function loadStaffInfo() {
           `${attendanceText}; monthly salary: ₹${Number(data.monthly_salary || 0).toFixed(2)}; ` +
           `additional deductions: ₹${Number(data.monthly_deductions || 0).toFixed(2)}; ` +
           `final payable: ₹${Number(data.net_salary || 0).toFixed(2)}`;
+        salaryEstimate.hidden = false;
+      }
+    })
+    .catch(() => {
+      if (document.getElementById("salaryCheck").checked) {
+        salaryEstimate.textContent =
+          "Salary estimate could not be loaded. The amount will be calculated when saved.";
         salaryEstimate.hidden = false;
       }
     });
@@ -163,9 +175,11 @@ function toggleSalary() {
 
     nameInput.readOnly = true;
     nameInput.value = "";
+    amountInput.readOnly = true;
+    amountInput.required = false;
 
     nameText.innerText = "Staff name";
-    amountText.innerText = "Salary amount";
+    amountText.innerText = "Salary amount (automatic)";
 
     amountInput.name = "salary_amount";
     amountInput.value = "";
@@ -181,6 +195,8 @@ function toggleSalary() {
 
     nameInput.readOnly = false;
     nameInput.value = "";
+    amountInput.readOnly = false;
+    amountInput.required = true;
 
     nameText.innerText = "Description";
     amountText.innerText = "Expense amount";

@@ -12,6 +12,7 @@
   </div>
 </div>
 <section class="tx-panel">
+  {% if error %}<div class="tx-alert">{{ error }}</div>{% endif %}
   <div class="tx-form-grid">
     <div><small class="muted">Customer</small><div><strong>{{ order.customer_name }}</strong></div></div>
     <div><small class="muted">Order date</small><div><strong>{{ order.order_date|dmy }}</strong></div></div>
@@ -22,9 +23,9 @@
 </section>
 <section class="tx-panel">
   <div class="tx-table-wrap"><table class="tx-table">
-    <thead><tr><th>#</th><th>Product</th><th class="num">Quantity</th><th class="num">Rate (&#8377;)</th><th class="num">Amount (&#8377;)</th></tr></thead>
-    <tbody>{% for it in items %}<tr><td>{{ loop.index }}</td><td>{{ it.product }}</td><td class="num">{{ it.qty|inr(2) }}</td><td class="num">{{ it.rate|inr(2) }}</td><td class="num">{{ it.amount|inr(2) }}</td></tr>{% endfor %}</tbody>
-    <tfoot><tr><td colspan="4" class="num">Total Amount</td><td class="num">&#8377; {{ order.total_amount|inr(2) }}</td></tr></tfoot>
+    <thead><tr><th>#</th><th>Fabric variant</th><th class="num">Quantity</th><th>UoM</th><th class="num">Rate (&#8377;)</th><th class="num">Amount (&#8377;)</th></tr></thead>
+    <tbody>{% for it in items %}<tr><td>{{ loop.index }}</td><td>{% if it.code %}{{ it.code }} - {% endif %}{{ it.product }}{% if it.fabric_type %} - {{ it.fabric_type }}{% endif %}{% if it.color %} - {{ it.color }}{% endif %}</td><td class="num">{{ it.qty|inr(2) }}</td><td>{{ it.uom or '-' }}</td><td class="num">{{ it.rate|inr(2) }}</td><td class="num">{{ it.amount|inr(2) }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="5" class="num">Total Amount</td><td class="num">&#8377; {{ order.total_amount|inr(2) }}</td></tr></tfoot>
   </table></div>
 </section>
 {% endblock %}

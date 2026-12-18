@@ -387,8 +387,10 @@
           </div>
         </div>
         <input type="hidden" name="total_amount" id="total-amount-input" value="0" />
-        <input type="hidden" name="gst_type" id="gst-type-input" value="percent" />
-        <input type="hidden" id="gst-input" value="{{ app_setting('default_gst_percent', '0') }}" />
+        <input type="hidden" name="gst_type" id="gst-type-input"
+          value="{{ 'amount' if app_setting('gst_value_mode', 'percent') == 'amount' else 'percent' }}" />
+        <input type="hidden" id="gst-input"
+          value="{% if app_setting('gst_value_mode', 'percent') == 'amount' %}{{ app_setting('default_gst_amount', '0') }}{% else %}{{ app_setting('default_gst_percent', '0') }}{% endif %}" />
         <input type="hidden" name="taxable_amount" id="taxable-amount-input" value="0" />
         <input type="hidden" name="gst_percent" id="gst-percent-input" value="0" />
         <input type="hidden" name="gst_amount" id="gst-amount-input" value="0" />
@@ -646,7 +648,7 @@
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #6f5a49;
+    color: #5b6785;
   }
 
   .measure-amount-box input {
@@ -655,10 +657,10 @@
 
   .category-summary-card {
     margin-top: 16px;
-    border: 1px solid #ead8cc;
+    border: 1px solid #dde3ef;
     border-radius: 18px;
     padding: 18px 20px;
-    background: #fffdfa;
+    background: #ffffff;
   }
 
   .category-summary-head {
@@ -681,8 +683,8 @@
 
   .category-summary-header {
     padding-bottom: 12px;
-    border-bottom: 1px solid #ead8cc;
-    color: #6f5a49;
+    border-bottom: 1px solid #dde3ef;
+    color: #5b6785;
     font-size: 0.82rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -695,13 +697,13 @@
 
   .category-summary-item {
     padding: 14px 0;
-    border-bottom: 1px solid #f1e5dc;
-    color: #42352b;
+    border-bottom: 1px solid #eef4fd;
+    color: #14244d;
   }
 
   .category-summary-empty {
     padding: 16px 0;
-    border-bottom: 1px solid #f1e5dc;
+    border-bottom: 1px solid #eef4fd;
     color: #8a7869;
   }
 
@@ -716,7 +718,7 @@
   .category-summary-subtotal-label {
     grid-column: 4 / 5;
     justify-self: start;
-    color: #6b5648;
+    color: #5b6785;
     font-size: 1rem;
   }
 
@@ -742,7 +744,7 @@
   .material-footer-label {
     grid-column: 5 / 6;
     justify-self: start;
-    color: #6b5648;
+    color: #5b6785;
     font-size: 1rem;
     font-weight: 600;
   }
@@ -1863,8 +1865,8 @@
 
   .measure-tab.active,
   .measure-tab[aria-selected="true"] {
-    background: #8b1e2d;
-    border-color: #8b1e2d;
+    background: #1a4a96;
+    border-color: #1a4a96;
     color: #fff;
   }
 
@@ -2012,7 +2014,7 @@
     margin: 10px 2px 0;
     font-size: 0.82rem;
     line-height: 1.9;
-    color: #6f5a49;
+    color: #5b6785;
   }
 
   .kbd-hint kbd {
@@ -2025,7 +2027,7 @@
     font: inherit;
     font-size: 0.78rem;
     font-weight: 600;
-    color: #42352b;
+    color: #14244d;
   }
 </style>
 <script>

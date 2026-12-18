@@ -7,7 +7,7 @@
 .tx-title { display: flex; align-items: center; gap: .6rem; }
 .tx-title i { color: var(--accent); font-size: 1.6rem; }
 .tx-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 1.1rem 1.3rem;
-  box-shadow: 0 10px 26px rgba(27, 22, 20, .07); margin-bottom: 1rem; }
+  box-shadow: 0 10px 26px rgba(18, 48, 107, .07); margin-bottom: 1rem; }
 .tx-panel > h3 { display: flex; align-items: center; gap: .5rem; font-size: 1.05rem; margin-bottom: .8rem; }
 .tx-panel > h3 i { color: var(--accent); }
 .tx-toolbar { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin-bottom: 1rem; }
@@ -74,14 +74,17 @@
 .tx-banner .tx-rolls { position: absolute; right: 2rem; bottom: -1.4rem; font-size: 8.5rem; opacity: .22; transform: rotate(-12deg); line-height: 1; }
 .tx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .tx-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 1rem 1.2rem; display: flex; gap: 1rem; align-items: center;
-  box-shadow: 0 10px 26px rgba(27, 22, 20, .07); }
+  box-shadow: 0 10px 26px rgba(18, 48, 107, .07); }
 .tx-kpi > i { font-size: 2.1rem; color: var(--accent); }
 .tx-kpi .lbl { color: var(--muted); font-weight: 600; font-size: .85rem; }
 .tx-kpi .val { font-family: var(--font-title); font-size: 1.45rem; font-weight: 700; color: var(--ink); }
 .tx-kpi .chg { font-size: .8rem; font-weight: 700; }
+.tx-kpi-link { color: inherit; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
+.tx-kpi-link:hover { color: inherit; text-decoration: none; transform: translateY(-2px); box-shadow: 0 12px 28px rgba(18, 48, 107, .12); }
+.tx-kpi-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .tx-kpi .chg.up { color: #17753a; } .tx-kpi .chg.down { color: #c4263a; } .tx-kpi .chg.flat { color: var(--muted); }
 .tx-dash-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1rem; }
-.tx-dash-grid.bottom { grid-template-columns: 1.6fr 1fr; }
+.tx-dash-grid.bottom { grid-template-columns: 1fr; }
 .tx-chart-box { position: relative; height: 260px; }
 .tx-donut-wrap { display: grid; grid-template-columns: 190px 1fr; gap: 1rem; align-items: center; }
 .tx-donut { position: relative; height: 190px; }
@@ -91,13 +94,44 @@
 .tx-legend li { display: flex; align-items: center; gap: .55rem; font-weight: 600; }
 .tx-legend li i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
 .tx-legend li em { margin-left: auto; font-style: normal; }
-.tx-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
-.tx-quick a { display: grid; place-items: center; gap: .35rem; text-align: center; padding: .9rem .4rem; border-radius: 14px;
-  background: var(--accent-soft); color: var(--sidebar-dark); font-weight: 700; font-size: .85rem; border: 1px solid var(--line); }
-.tx-quick a i { font-size: 1.6rem; color: var(--accent); }
-.tx-quick a:hover { background: var(--accent); color: #fff; } .tx-quick a:hover i { color: #fff; }
 @media (max-width: 1000px) { .tx-dash-grid, .tx-dash-grid.bottom { grid-template-columns: 1fr; } }
-@media (max-width: 560px) { .tx-donut-wrap { grid-template-columns: 1fr; } .tx-quick { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .tx-donut-wrap { grid-template-columns: 1fr; } }
+
+.topbar-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-left: .25rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.topbar-shortcuts::-webkit-scrollbar { display: none; }
+.topbar-shortcut {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d7e8f7;
+  border-radius: 8px;
+  background: #f1f8ff;
+  color: #3284c7;
+  font-size: .95rem;
+  text-decoration: none;
+  flex: 0 0 auto;
+}
+.topbar-shortcut:hover,
+.topbar-shortcut:focus-visible {
+  background: #2879c7;
+  border-color: #2879c7;
+  color: #fff;
+}
+
+/* Retain access to all quick links on narrow screens. */
+@media (max-width: 700px) {
+  .topbar-shortcuts { gap: .2rem; margin-left: .1rem; }
+  .topbar-shortcut { width: 28px; height: 28px; }
+}
 
 /* ---------- fabric design preview ---------- */
 .tx-design { display: grid; grid-template-columns: 250px 1fr 230px; gap: 1rem; align-items: start; }
@@ -128,7 +162,6 @@
   body { background: #fff !important; } .tx-panel { box-shadow: none; border-color: #ccc; }
 }
 
-/* Textile dashboard: bright cards and calm blue accents */
 .tx-banner {
   min-height: 148px;
   padding: 1.8rem 2rem;
@@ -164,8 +197,7 @@
 }
 
 .tx-kpi > i,
-.tx-panel > h3 i,
-.tx-quick a i {
+.tx-panel > h3 i {
   color: #3284c7;
 }
 
@@ -175,18 +207,6 @@
 
 .tx-table tfoot td {
   background: #f4f9ff;
-}
-
-.tx-quick a {
-  background: #f1f8ff;
-  border-color: #d7e8f7;
-  color: #244766;
-}
-
-.tx-quick a:hover {
-  background: #2879c7;
-  border-color: #2879c7;
-  color: #fff;
 }
 
 .tx-stage {

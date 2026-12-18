@@ -24,8 +24,8 @@
         <input type="text" name="expense_name" value="{{ expense.expense_name }}" required>
       </label>
       <label>
-        Amount
-        <input type="number" step="0.01" name="expense_amount" value="{{ expense.amount }}" required>
+        {{ "Salary amount (automatic)" if salary else "Amount" }}
+        <input type="number" step="0.01" name="expense_amount" value="{{ expense.amount }}" {% if salary %}readonly{% endif %} required>
       </label>
       <label id="vendorLabelEdit" {% if salary %}style="display:none;"{% endif %}>
         Paid To / Vendor Name
