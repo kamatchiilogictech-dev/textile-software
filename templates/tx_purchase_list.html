@@ -7,7 +7,7 @@
   </div>
   <div class="tx-actions">
     {% if report %}<button class="btn ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>{% endif %}
-    <a class="btn primary" href="{{ url_for('textile.purchase_new') }}">+ New Purchase</a>
+    {% if role_can('purchase', 'add') %}<a class="btn primary" href="{{ url_for('textile.purchase_new') }}">+ New Purchase</a>{% endif %}
   </div>
 </div>
 <section class="tx-panel">

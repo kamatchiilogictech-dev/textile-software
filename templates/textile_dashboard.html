@@ -1,13 +1,20 @@
 {% extends "base.html" %}
 {% block content %}
+{% set full_access = {} %}
+{% for m in ['employee', 'fabrics', 'purchase', 'reports', 'sales', 'settings'] %}
+{% set _ = full_access.update({m: (role_can(m) and role_can(m, 'add') and role_can(m, 'edit') and role_can(m, 'delete'))}) %}
+{% endfor %}
 <section class="tx-banner">
   <h2>Welcome to <b>Logic Textile Management</b></h2>
   <p>Smart Textile Business, Better Tomorrow</p>
   <i class="bi bi-layers-fill tx-rolls" aria-hidden="true"></i>
 </section>
 
+{% if full_access['purchase'] or full_access['sales'] %}
 <section class="tx-kpis">
   {% for k in kpis %}
+  {% set kpi_module = 'purchase' if k.label == 'Total Purchase' else 'sales' %}
+  {% if full_access[kpi_module] %}
   <div class="tx-kpi">
     <i class="bi {{ k.icon }}" aria-hidden="true"></i>
     <div>
@@ -18,14 +25,20 @@
       {% else %}<div class="chg down">&darr; {{ k.change|abs }}% vs last month</div>{% endif %}
     </div>
   </div>
+  {% endif %}
   {% endfor %}
 </section>
+{% endif %}
 
+{% if full_access['purchase'] or full_access['fabrics'] %}
 <section class="tx-dash-grid">
+  {% if full_access['purchase'] %}
   <div class="tx-panel">
     <h3><i class="bi bi-bar-chart-line"></i> Purchase Overview</h3>
     <div class="tx-chart-box"><canvas id="txPurchaseChart"></canvas></div>
   </div>
+  {% endif %}
+  {% if full_access['fabrics'] %}
   <div class="tx-panel">
     <h3><i class="bi bi-box-seam"></i> Stock by Category</h3>
     {% if stock %}
@@ -39,9 +52,13 @@
     </div>
     {% else %}<p class="muted">No stock yet. Receive a purchase or add fabrics to see this chart.</p>{% endif %}
   </div>
+  {% endif %}
 </section>
+{% endif %}
 
+{% if full_access['sales'] or full_access['sales'] or full_access['fabrics'] or full_access['purchase'] or full_access['reports'] or full_access['employee'] or full_access['settings'] %}
 <section class="tx-dash-grid bottom">
+  {% if full_access['sales'] %}
   <div class="tx-panel">
     <h3><i class="bi bi-receipt"></i> Recent Orders
       <a class="btn primary" style="margin-left:auto;min-height:34px;padding:.3rem .8rem" href="{{ url_for('textile.sales_list') }}">View All &rarr;</a></h3>
@@ -61,18 +78,22 @@
       </table>
     </div>
   </div>
+  {% endif %}
+  {% if full_access['sales'] or full_access['fabrics'] or full_access['purchase'] or full_access['reports'] or full_access['employee'] or full_access['settings'] %}
   <div class="tx-panel">
     <h3><i class="bi bi-lightning-charge"></i> Quick Actions</h3>
     <div class="tx-quick">
-      <a href="{{ url_for('textile.sales_new') }}"><i class="bi bi-cart-plus"></i>Add Order</a>
-      <a href="{{ url_for('textile.master_new', kind='fabrics') }}"><i class="bi bi-box"></i>Add Product</a>
-      <a href="{{ url_for('textile.purchase_new') }}"><i class="bi bi-bag-plus"></i>Add Purchase</a>
-      <a href="{{ url_for('reports') }}"><i class="bi bi-bar-chart"></i>Generate Report</a>
-      <a href="{{ url_for('tailors') }}"><i class="bi bi-people"></i>Manage Users</a>
-      <a href="{{ url_for('settings') }}"><i class="bi bi-gear"></i>Settings</a>
+      {% if full_access['sales'] %}<a href="{{ url_for('textile.sales_new') }}"><i class="bi bi-cart-plus"></i>Add Order</a>{% endif %}
+      {% if full_access['fabrics'] %}<a href="{{ url_for('textile.master_new', kind='fabrics') }}"><i class="bi bi-box"></i>Add Product</a>{% endif %}
+      {% if full_access['purchase'] %}<a href="{{ url_for('textile.purchase_new') }}"><i class="bi bi-bag-plus"></i>Add Purchase</a>{% endif %}
+      {% if full_access['reports'] %}<a href="{{ url_for('reports') }}"><i class="bi bi-bar-chart"></i>Generate Report</a>{% endif %}
+      {% if full_access['employee'] %}<a href="{{ url_for('tailors') }}"><i class="bi bi-people"></i>Manage Users</a>{% endif %}
+      {% if full_access['settings'] %}<a href="{{ url_for('settings') }}"><i class="bi bi-gear"></i>Settings</a>{% endif %}
     </div>
   </div>
+  {% endif %}
 </section>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}

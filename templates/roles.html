@@ -1,26 +1,38 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="page-head"><div><h1>Roles</h1></div></div>
+{% if is_main_admin %}
 <section class="card">
+  <h2>Role Permissions</h2>
   {% if msg %}<div class="alert alert-info">{{ msg }}</div>{% endif %}
   <div class="role-bar">
-    <form method="get"><label>Role
-      <select name="role" onchange="this.form.submit()">
+    <form method="get" id="role-select-form"><label>Role
+      <select name="role" id="role-select">
         {% for r in roles %}<option value="{{ r['id'] }}" {% if r['id'] == role_id %}selected{% endif %}>{{ r['name'] }}</option>{% endfor %}
       </select></label></form>
     <form method="post"><input type="hidden" name="do" value="new_role">
+      {% if role_id %}<input type="hidden" name="role" value="{{ role_id }}">{% endif %}
       <label>New role <input name="name" required></label> <button class="btn">Add Role</button></form>
     <label>Interface
-      <select id="interface"><option value="normal">Normal Textile</option><option value="showroom">Textile Showroom</option></select></label>
+      <select id="interface"><option value="normal">Normal Textile</option><option value="showroom">Textile Showroom (unsupported)</option></select></label>
+    {% if role_id %}
+    <form method="post" id="preview-form">
+      <input type="hidden" name="role" value="{{ role_id }}">
+      <input type="hidden" name="do" value="{{ 'exit_preview' if role_preview else 'preview' }}">
+      <button class="btn" type="submit">{{ 'Exit Preview' if role_preview else 'Preview as Selected Role' }}</button>
+    </form>
+    {% endif %}
   </div>
   {% if role_id %}
-  <p id="showroom-note" hidden>Textile Showroom permissions innum ready aagala (coming soon).</p>
+  <p id="showroom-note" hidden>Separate Textile Showroom permissions are not supported by the current database schema. Saving is disabled for this interface.</p>
   <form method="post" id="perm-form">
     <input type="hidden" name="do" value="save"><input type="hidden" name="role" value="{{ role_id }}">
+    <input type="hidden" name="interface" value="normal">
     <label><input type="checkbox" data-all="all"> Select All</label>
+    <p id="unsaved-indicator" hidden role="status">Unsaved permission changes. Save to persist them.</p>
     <div class="role-scroll"><table class="role-table">
       {% for group, items in modules.items()|groupby('1.0') %}
-      <tr class="role-group"><th>{{ group }}</th><td colspan="4"><label><input type="checkbox" data-all="group"> Select All</label></td></tr>
+      <tr class="role-group" data-role-group="{{ group }}"><th>{{ group }}</th><td colspan="4"><label><input type="checkbox" data-all="group"> Select All</label></td></tr>
         {% for key, m in items %}
         <tr data-group="{{ group }}"><td>{{ m[1] }}</td>
           {% for a in actions %}<td><label><input type="checkbox" name="{{ key }}:{{ a }}" {% if a in perms.get(key, []) %}checked{% endif %}> {{ a|title }}</label></td>{% endfor %}
@@ -28,7 +40,7 @@
         {% endfor %}
       {% endfor %}
     </table></div>
-    <button class="btn primary">Submit</button>
+    <button class="btn primary" type="submit">Submit</button>
   </form>
   <h3>Users in this role</h3>
   {% for u in users %}
@@ -41,6 +53,7 @@
     <button class="btn">Add User</button></form>
   {% else %}<p>Create a role</p>{% endif %}
 </section>
+{% endif %}
 <style>
   .role-bar{display:flex;gap:16px;flex-wrap:wrap;align-items:end;margin:12px 0}
   .role-scroll{overflow-x:auto}.role-table{width:100%;border-collapse:collapse;margin:10px 0}
@@ -53,22 +66,115 @@
 <script>
 (function(){
   const form = document.getElementById("perm-form"), pick = document.getElementById("interface");
-  pick.onchange = () => { const s = pick.value === "showroom";
-    if (form) { form.hidden = s; document.getElementById("showroom-note").hidden = !s; } };
+  const roleSelect = document.getElementById("role-select");
+  const roleSelectForm = document.getElementById("role-select-form");
+  const previewForm = document.getElementById("preview-form");
+  let dirty = false;
+  const setInterface = () => {
+    if (!form) return;
+    const showroom = pick.value === "showroom";
+    form.hidden = showroom;
+    form.querySelector('[name="interface"]').value = pick.value;
+    document.getElementById("showroom-note").hidden = !showroom;
+    const previewButton = previewForm && previewForm.querySelector("button");
+    if (previewButton) previewButton.disabled = showroom;
+  };
+  pick.onchange = setInterface;
+  setInterface();
+  if (roleSelect && roleSelectForm) {
+    const originalRole = roleSelect.value;
+    roleSelect.addEventListener("change", () => {
+      if (dirty && !window.confirm("Discard unsaved permission changes and switch roles?")) {
+        roleSelect.value = originalRole;
+        return;
+      }
+      dirty = false;
+      roleSelectForm.submit();
+    });
+  }
+  if (previewForm) {
+    previewForm.addEventListener("submit", event => {
+      if (dirty && !window.confirm("The preview will use saved permissions. Continue without saving these changes?")) {
+        event.preventDefault();
+      } else {
+        dirty = false;
+      }
+    });
+  }
   if (!form) return;
+  const permissions = [...form.querySelectorAll('input[type="checkbox"][name]')];
+  const previewActive = {{ role_preview|tojson }};
+  const dirtyIndicator = document.getElementById("unsaved-indicator");
+  const updateDependencies = () => {
+    for (const box of permissions) {
+      if (box.name.endsWith(":read")) continue;
+      const read = box.closest("tr").querySelector('[name$=":read"]');
+      box.disabled = !read.checked;
+    }
+  };
+  const updateSidebarPreview = () => {
+    if (!previewActive) return;
+    document.querySelectorAll(".sidebar [data-role-module]").forEach(link => {
+      const key = link.dataset.roleModule;
+      const visible = ["read", "add", "edit", "delete"].every(a => {
+        const box = form.querySelector(`[name="${key}:${a}"]`);
+        return Boolean(box && box.checked);
+      });
+      link.hidden = !visible;
+      link.style.display = visible ? "" : "none";
+    });
+  };
+  const updateSelectAll = () => {
+    const update = (box, items) => {
+      const selected = items.filter(item => item.checked).length;
+      box.checked = selected === items.length && items.length > 0;
+      box.indeterminate = selected > 0 && selected < items.length;
+    };
+    update(form.querySelector('[data-all="all"]'), permissions);
+    form.querySelectorAll('[data-all="group"]').forEach(box => {
+      const group = box.closest("tr").dataset.roleGroup;
+      update(box, permissions.filter(item => item.closest("tr").dataset.group === group));
+    });
+  };
   form.addEventListener("change", e => {
     const t = e.target, all = t.dataset.all;
     if (all) {
-      let boxes = [...form.querySelectorAll("input[name]")];
-      if (all === "group") { const g = t.closest("tr").querySelector("th").textContent;
-        boxes = boxes.filter(b => b.closest("tr").dataset.group === g); }
+      let boxes = permissions;
+      if (all === "group") {
+        const group = t.closest("tr").dataset.roleGroup;
+        boxes = permissions.filter(b => b.closest("tr").dataset.group === group);
+      }
       boxes.forEach(b => b.checked = t.checked);
     } else if (t.name) {
-      const row = t.closest("tr"), read = row.querySelector('[name$=":read"]');
-      if (t === read && !t.checked) row.querySelectorAll("input").forEach(b => b.checked = false);
-      else if (t.checked) read.checked = true;
+      const row = t.closest("tr");
+      const read = row.querySelector('[name$=":read"]');
+      if (t === read && !t.checked) {
+        row.querySelectorAll("input[name]").forEach(b => b.checked = false);
+      } else if (t.checked) {
+        read.checked = true;
+      }
+    }
+    updateDependencies();
+    updateSelectAll();
+    dirty = true;
+    dirtyIndicator.hidden = false;
+    updateSidebarPreview();
+  });
+  form.addEventListener("submit", () => {
+    dirty = false;
+    dirtyIndicator.hidden = true;
+    const button = form.querySelector('button[type="submit"]');
+    if (button) button.disabled = true;
+  });
+  window.addEventListener("beforeunload", event => {
+    if (dirty) {
+      event.preventDefault();
+      event.returnValue = "";
     }
   });
+  updateDependencies();
+  updateSelectAll();
+  updateSidebarPreview();
 })();
 </script>
 {% endblock %}

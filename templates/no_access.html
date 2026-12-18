@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card" role="status">
+  <h1>No Access Assigned</h1>
+  <p>Your role does not currently have access to any modules. Contact an administrator to request permissions.</p>
+  <a class="btn" href="{{ url_for('logout') }}">Logout</a>
+</section>
+{% endblock %}

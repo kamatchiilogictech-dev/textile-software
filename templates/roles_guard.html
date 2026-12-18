@@ -1,10 +1,28 @@
 {% if hidden_rules %}<script>
 (function(){
   const rules = {{ hidden_rules|tojson }};
-  const words = {add: /\/(new|add|purchase$)/, edit: /\/edit/, delete: /\/(delete|cancel)/};
-  document.querySelectorAll("a[href], form[action]").forEach(el => {
-    const path = new URL(el.getAttribute("href") || el.getAttribute("action"), location.href).pathname;
-    if (rules.some(([url, a]) => (path === url || path.startsWith(url + "/")) && (a === "read" || words[a].test(path))))
+  const words = {
+    add: /\/(new|add|import)(\/|$)|\/purchase$/,
+    edit: /\/edit(\/|$)/,
+    delete: /\/(delete|cancel)(\/|$)/
+  };
+  document.querySelectorAll("a[href], form[action], form[method='post' i]").forEach(el => {
+    const target = el.getAttribute("href") || el.getAttribute("action") || location.href;
+    const path = new URL(target, location.href).pathname;
+    const form = el.matches("form") ? el : el.closest("form");
+    const method = (form && form.getAttribute("method") || "").toLowerCase();
+    const formAction = form && form.querySelector('[name="action"]');
+    const actionValue = formAction && formAction.value.toLowerCase();
+    const submittedAction = actionValue && /delete|cancel/.test(actionValue) ? "delete" :
+      actionValue && /add|new|import/.test(actionValue) ? "add" : "edit";
+    if (rules.some(([url, action]) => {
+      if (path !== url && !path.startsWith(url + "/")) return false;
+      if (action === "read") return true;
+      if (actionValue) return submittedAction === action;
+      if (words[action].test(path)) return true;
+      return action === "edit" && method === "post" &&
+        !words.add.test(path) && !words.delete.test(path);
+    }))
       el.style.display = "none";
   });
 })();

@@ -43,63 +43,119 @@
           </button>
         </div>
         <nav class="sidebar-nav">
-          <a href="{{ url_for('textile.dashboard') }}" class="nav-item {% if request.endpoint in ['textile.dashboard', 'dashboard'] %}active{% endif %}">
+{% set full_access = {} %}
+{% for m in ['dashboard', 'purchase', 'sales', 'fabrics', 'yarns', 'production', 'design', 'dyeing', 'inventory', 'supplier', 'employee', 'orders', 'expense', 'categories', 'customers', 'reports', 'gallery', 'settings'] %}
+{% set _ = full_access.update({m: (role_can(m) and role_can(m, 'add') and role_can(m, 'edit') and role_can(m, 'delete'))}) %}
+{% endfor %}
+          {% if full_access['dashboard'] or role_preview %}
+          <a data-role-module="dashboard" {% if role_preview and not full_access['dashboard'] %}hidden{% endif %} href="{{ url_for('textile.dashboard') }}" class="nav-item {% if request.endpoint in ['textile.dashboard', 'dashboard'] %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></span>
             <span class="nav-label">Dashboard</span>
           </a>
-          <a href="{{ url_for('textile.purchase_new') }}" class="nav-item {% if (request.endpoint or '').startswith('textile.purchase') %}active{% endif %}">
+          {% endif %}
+          {% if full_access['purchase'] or role_preview %}
+          <a data-role-module="purchase" {% if role_preview and not full_access['purchase'] %}hidden{% endif %} href="{{ url_for('textile.purchase_list') }}" class="nav-item {% if (request.endpoint or '').startswith('textile.purchase') %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-cart3" aria-hidden="true"></i></span>
             <span class="nav-label">Purchase Management</span>
           </a>
-          <a href="{{ url_for('textile.sales_list') }}" class="nav-item {% if (request.endpoint or '').startswith('textile.sales') %}active{% endif %}">
+          {% endif %}
+          {% if full_access['sales'] or role_preview %}
+          <a data-role-module="sales" {% if role_preview and not full_access['sales'] %}hidden{% endif %} href="{{ url_for('textile.sales_list') }}" class="nav-item {% if (request.endpoint or '').startswith('textile.sales') %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-handshake" aria-hidden="true"></i></span>
             <span class="nav-label">Sales Management</span>
           </a>
-          <a href="{{ url_for('textile.master_list', kind='fabrics') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'fabrics' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['fabrics'] or role_preview %}
+          <a data-role-module="fabrics" {% if role_preview and not full_access['fabrics'] %}hidden{% endif %} href="{{ url_for('textile.master_list', kind='fabrics') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'fabrics' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-layers" aria-hidden="true"></i></span>
             <span class="nav-label">Fabric Management</span>
           </a>
-          <a href="{{ url_for('textile.master_list', kind='yarns') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'yarns' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['yarns'] or role_preview %}
+          <a data-role-module="yarns" {% if role_preview and not full_access['yarns'] %}hidden{% endif %} href="{{ url_for('textile.master_list', kind='yarns') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'yarns' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-record-circle" aria-hidden="true"></i></span>
             <span class="nav-label">Yarn Management</span>
           </a>
-          <a href="{{ url_for('textile.master_list', kind='production') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'production' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['production'] or role_preview %}
+          <a data-role-module="production" {% if role_preview and not full_access['production'] %}hidden{% endif %} href="{{ url_for('textile.master_list', kind='production') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'production' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-building-gear" aria-hidden="true"></i></span>
             <span class="nav-label">Production</span>
           </a>
-          <a href="{{ url_for('textile.design_preview') }}" class="nav-item {% if request.endpoint == 'textile.design_preview' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['design'] or role_preview %}
+          <a data-role-module="design" {% if role_preview and not full_access['design'] %}hidden{% endif %} href="{{ url_for('textile.design_preview') }}" class="nav-item {% if request.endpoint == 'textile.design_preview' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-palette2" aria-hidden="true"></i></span>
             <span class="nav-label">Fabric Design Preview</span>
           </a>
-          <a href="{{ url_for('textile.master_list', kind='dyeing') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'dyeing' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['dyeing'] or role_preview %}
+          <a data-role-module="dyeing" {% if role_preview and not full_access['dyeing'] %}hidden{% endif %} href="{{ url_for('textile.master_list', kind='dyeing') }}" class="nav-item {% if (request.view_args or {}).get('kind') == 'dyeing' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-droplet-half" aria-hidden="true"></i></span>
             <span class="nav-label">Dyeing Management</span>
           </a>
+          {% endif %}
+          {% if full_access['inventory'] or role_preview %}
           {% set inventory_tab_endpoints = ['inventory', 'inventory_add', 'inventory_edit'] %}
-          <a href="{{ url_for('inventory') }}" class="nav-item {% if request.endpoint in inventory_tab_endpoints %}active{% endif %}">
+          <a data-role-module="inventory" {% if role_preview and not full_access['inventory'] %}hidden{% endif %} href="{{ url_for('inventory') }}" class="nav-item {% if request.endpoint in inventory_tab_endpoints %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-boxes" aria-hidden="true"></i></span>
             <span class="nav-label">Inventory</span>
           </a>
-          <a href="{{ url_for('vendors') }}" class="nav-item {% if (request.endpoint or '').startswith('vendors') %}active{% endif %}">
+          {% endif %}
+          {% if full_access['supplier'] or role_preview %}
+          <a data-role-module="supplier" {% if role_preview and not full_access['supplier'] %}hidden{% endif %} href="{{ url_for('vendors') }}" class="nav-item {% if (request.endpoint or '').startswith('vendors') %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-truck" aria-hidden="true"></i></span>
             <span class="nav-label">Supplier Management</span>
           </a>
-          <a href="{{ url_for('tailors') }}" class="nav-item {% if (request.endpoint or '').startswith('tailors') %}active{% endif %}">
+          {% endif %}
+          {% if full_access['employee'] or role_preview %}
+          <a data-role-module="employee" {% if role_preview and not full_access['employee'] %}hidden{% endif %} href="{{ url_for('tailors') }}" class="nav-item {% if (request.endpoint or '').startswith('tailors') %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
             <span class="nav-label">Employee Management</span>
           </a>
-          <a href="{{ url_for('reports') }}" class="nav-item {% if request.endpoint == 'reports' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['orders'] or role_preview %}
+          <a data-role-module="orders" {% if role_preview and not full_access['orders'] %}hidden{% endif %} href="{{ url_for('orders') }}" class="nav-item {% if (request.endpoint or '').startswith(('order', 'measurement')) %}active{% endif %}">
+            <span class="nav-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+            <span class="nav-label">Tailor Orders</span>
+          </a>
+          {% endif %}
+          {% if full_access['expense'] or role_preview %}
+          <a data-role-module="expense" {% if role_preview and not full_access['expense'] %}hidden{% endif %} href="{{ url_for('expense_dashboard') }}" class="nav-item {% if (request.endpoint or '').startswith('expense') %}active{% endif %}">
+            <span class="nav-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
+            <span class="nav-label">Expenses</span>
+          </a>
+          {% endif %}
+          {% if full_access['categories'] or role_preview %}
+          <a data-role-module="categories" {% if role_preview and not full_access['categories'] %}hidden{% endif %} href="{{ url_for('categories') }}" class="nav-item {% if request.endpoint == 'categories' %}active{% endif %}">
+            <span class="nav-icon"><i class="bi bi-tags" aria-hidden="true"></i></span>
+            <span class="nav-label">Categories</span>
+          </a>
+          {% endif %}
+          {% if full_access['customers'] or role_preview %}
+          <a data-role-module="customers" {% if role_preview and not full_access['customers'] %}hidden{% endif %} href="{{ url_for('customers') }}" class="nav-item {% if (request.endpoint or '').startswith('customers') %}active{% endif %}">
+            <span class="nav-icon"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></span>
+            <span class="nav-label">Customers</span>
+          </a>
+          {% endif %}
+          {% if full_access['reports'] or role_preview %}
+          <a data-role-module="reports" {% if role_preview and not full_access['reports'] %}hidden{% endif %} href="{{ url_for('reports') }}" class="nav-item {% if request.endpoint == 'reports' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i></span>
             <span class="nav-label">Reports</span>
           </a>
-          <a href="{{ url_for('gallery') }}" class="nav-item {% if request.endpoint == 'gallery' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['gallery'] or role_preview %}
+          <a data-role-module="gallery" {% if role_preview and not full_access['gallery'] %}hidden{% endif %} href="{{ url_for('gallery') }}" class="nav-item {% if request.endpoint == 'gallery' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-camera" aria-hidden="true"></i></span>
             <span class="nav-label">Gallery</span>
           </a>
-          <a href="{{ url_for('settings') }}" class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}">
+          {% endif %}
+          {% if full_access['settings'] or role_preview %}
+          <a data-role-module="settings" {% if role_preview and not full_access['settings'] %}hidden{% endif %} href="{{ url_for('settings') }}" class="nav-item {% if request.endpoint == 'settings' %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-gear" aria-hidden="true"></i></span>
             <span class="nav-label">Settings</span>
           </a>
+          {% endif %}
           <a href="{{ url_for('logout') }}" class="nav-item {% if false %}active{% endif %}">
             <span class="nav-icon"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></span>
             <span class="nav-label">Logout</span>
@@ -125,7 +181,7 @@
             </button>
           </div>
           <div class="topbar-center">
-            <a class="topbar-brand-logo" href="{{ url_for('textile.dashboard') }}" aria-label="Go to dashboard">
+            <a class="topbar-brand-logo" href="{{ role_home_url() }}" aria-label="Go to dashboard">
               <img src="{{ branding_url('dashboard_header_logo', 'premier5.png') }}" alt="{{ app_setting('dashboard_company_name', 'iLogic Tech') }} logo" />
             </a>
             <span class="shop-name">{{ app_setting('dashboard_company_name', 'iLogic Tech') }}</span>
@@ -134,6 +190,16 @@
           </div>
         </header>
         <main class="container">
+          {% if role_preview %}
+          <div class="alert alert-warning role-preview-banner" role="status">
+            Previewing the navigation for <strong>{{ role_preview_name }}</strong>. This changes display only; your Admin access is unchanged.
+            <form method="post" action="{{ url_for('roles.manage') }}" style="display:inline">
+              <input type="hidden" name="do" value="exit_preview" />
+              <input type="hidden" name="role" value="{{ role_preview_id }}" />
+              <button type="submit" class="btn">Exit Preview</button>
+            </form>
+          </div>
+          {% endif %}
           {% if error %}
           <div class="alert">{{ error }}</div>
           {% endif %}

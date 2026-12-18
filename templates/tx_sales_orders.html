@@ -5,7 +5,7 @@
     <h1 class="tx-title"><i class="bi bi-bag-heart"></i> Sales Orders</h1>
     <div class="tx-crumbs"><a href="{{ url_for('textile.dashboard') }}">Dashboard</a> &rsaquo; Sales Orders</div>
   </div>
-  <div class="tx-actions"><a class="btn primary" href="{{ url_for('textile.sales_new') }}">+ New Order</a></div>
+  <div class="tx-actions">{% if role_can('sales', 'add') %}<a class="btn primary" href="{{ url_for('textile.sales_new') }}">+ New Order</a>{% endif %}</div>
 </div>
 
 <section class="tx-panel">
@@ -35,9 +35,9 @@
           <td><span class="tx-pill {{ o.status|slug }}">{{ o.status }}</span></td>
           <td class="center"><span class="tx-row-actions">
             <a class="tx-icon-btn view" href="{{ url_for('textile.sales_view', order_id=o.id) }}" title="View"><i class="bi bi-eye"></i></a>
-            <a class="tx-icon-btn edit" href="{{ url_for('textile.sales_edit', order_id=o.id) }}" title="Edit"><i class="bi bi-pencil-square"></i></a>
-            <form method="post" action="{{ url_for('textile.sales_delete', order_id=o.id) }}" onsubmit="return confirm('Delete order {{ o.order_no }}?');">
-              <button class="tx-icon-btn del" type="submit" title="Delete"><i class="bi bi-trash3"></i></button></form>
+            {% if role_can('sales', 'edit') %}<a class="tx-icon-btn edit" href="{{ url_for('textile.sales_edit', order_id=o.id) }}" title="Edit"><i class="bi bi-pencil-square"></i></a>{% endif %}
+            {% if role_can('sales', 'delete') %}<form method="post" action="{{ url_for('textile.sales_delete', order_id=o.id) }}" onsubmit="return confirm('Delete order {{ o.order_no }}?');">
+              <button class="tx-icon-btn del" type="submit" title="Delete"><i class="bi bi-trash3"></i></button></form>{% endif %}
           </span></td>
         </tr>
         {% else %}<tr><td colspan="7" class="tx-empty">No sales orders found.</td></tr>{% endfor %}
