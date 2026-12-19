@@ -172,44 +172,44 @@
             {% if 'textile' in access_workspaces and workspace_mode in ['both', 'textile'] %}
             <nav class="topbar-shortcuts" aria-label="Textile manufacturing quick shortcuts">
               {% if 'sales' in allowed_access_modules.get('textile', []) %}
-              <a href="{{ url_for('textile.sales_new') }}" class="topbar-shortcut" aria-label="Add order" title="Add order"><i class="bi bi-cart-plus" aria-hidden="true"></i></a>
+              <a href="{{ url_for('textile.sales_new') }}" class="topbar-shortcut" aria-label="Add order" title="Add order"><i class="bi bi-cart-plus" aria-hidden="true"></i><span class="topbar-shortcut-label">Order</span></a>
               {% endif %}
               {% if 'fabric' in allowed_access_modules.get('textile', []) %}
-              <a href="{{ url_for('textile.master_new', kind='fabrics') }}" class="topbar-shortcut" aria-label="Add product" title="Add product"><i class="bi bi-box" aria-hidden="true"></i></a>
+              <a href="{{ url_for('textile.master_new', kind='fabrics') }}" class="topbar-shortcut" aria-label="Add product" title="Add product"><i class="bi bi-box" aria-hidden="true"></i><span class="topbar-shortcut-label">Product</span></a>
               {% endif %}
               {% if 'purchase' in allowed_access_modules.get('textile', []) %}
-              <a href="{{ url_for('textile.purchase_new') }}" class="topbar-shortcut" aria-label="Add purchase" title="Add purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i></a>
+              <a href="{{ url_for('textile.purchase_new') }}" class="topbar-shortcut" aria-label="Add purchase" title="Add purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i><span class="topbar-shortcut-label">Purchase</span></a>
               {% endif %}
               {% if 'reports' in allowed_access_modules.get('textile', []) %}
-              <a href="{{ url_for('reports', workspace='textile') }}" class="topbar-shortcut" aria-label="Generate report" title="Generate report"><i class="bi bi-bar-chart" aria-hidden="true"></i></a>
+              <a href="{{ url_for('reports', workspace='textile') }}" class="topbar-shortcut" aria-label="Generate report" title="Generate report"><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="topbar-shortcut-label">Reports</span></a>
               {% endif %}
               {% if 'hr' in allowed_access_modules.get('textile', []) %}
-              <a href="{{ url_for('tailors', workspace='textile') }}" class="topbar-shortcut" aria-label="Employees" title="Employees"><i class="bi bi-people" aria-hidden="true"></i></a>
+              <a href="{{ url_for('tailors', workspace='textile') }}" class="topbar-shortcut" aria-label="Employees" title="Employees"><i class="bi bi-people" aria-hidden="true"></i><span class="topbar-shortcut-label">Staff</span></a>
               {% endif %}
               {% if is_super_admin or access_workspaces|length > 1 %}
-              <a href="{{ url_for('settings') }}" class="topbar-shortcut" aria-label="Settings" title="Settings"><i class="bi bi-gear" aria-hidden="true"></i></a>
+              <a href="{{ url_for('settings') }}" class="topbar-shortcut" aria-label="Settings" title="Settings"><i class="bi bi-gear" aria-hidden="true"></i><span class="topbar-shortcut-label">Settings</span></a>
               {% endif %}
             </nav>
             {% endif %}
             {% if 'showroom' in access_workspaces and workspace_mode in ['both', 'showroom'] %}
             <nav class="topbar-shortcuts" aria-label="Textile Showroom quick shortcuts">
               {% if 'sales' in allowed_access_modules.get('showroom', []) %}
-              <a href="{{ url_for('order_new') }}" class="topbar-shortcut" aria-label="Create showroom order" title="Create order"><i class="bi bi-cart-plus" aria-hidden="true"></i></a>
+              <a href="{{ url_for('order_new') }}" class="topbar-shortcut" aria-label="Create showroom order" title="Create order"><i class="bi bi-cart-plus" aria-hidden="true"></i><span class="topbar-shortcut-label">Order</span></a>
               {% endif %}
               {% if 'inventory' in allowed_access_modules.get('showroom', []) %}
-              <a href="{{ url_for('inventory_add') }}" class="topbar-shortcut" aria-label="Add inventory item" title="Add inventory item"><i class="bi bi-box" aria-hidden="true"></i></a>
+              <a href="{{ url_for('inventory_add') }}" class="topbar-shortcut" aria-label="Add inventory item" title="Add inventory item"><i class="bi bi-box" aria-hidden="true"></i><span class="topbar-shortcut-label">Inventory</span></a>
               {% endif %}
               {% if 'purchase' in allowed_access_modules.get('showroom', []) %}
-              <a href="{{ url_for('vendors_add_purchase') }}" class="topbar-shortcut" aria-label="Record supplier purchase" title="Record purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i></a>
+              <a href="{{ url_for('vendors_add_purchase') }}" class="topbar-shortcut" aria-label="Record supplier purchase" title="Record purchase"><i class="bi bi-bag-plus" aria-hidden="true"></i><span class="topbar-shortcut-label">Purchase</span></a>
               {% endif %}
               {% if 'reports' in allowed_access_modules.get('showroom', []) %}
-              <a href="{{ url_for('reports', workspace='showroom') }}" class="topbar-shortcut" aria-label="Showroom reports" title="Reports"><i class="bi bi-bar-chart" aria-hidden="true"></i></a>
+              <a href="{{ url_for('reports', workspace='showroom') }}" class="topbar-shortcut" aria-label="Showroom reports" title="Reports"><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="topbar-shortcut-label">Reports</span></a>
               {% endif %}
               {% if 'hr' in allowed_access_modules.get('showroom', []) %}
-              <a href="{{ url_for('tailors', workspace='showroom') }}" class="topbar-shortcut" aria-label="Showroom employees" title="Employees"><i class="bi bi-people" aria-hidden="true"></i></a>
+              <a href="{{ url_for('tailors', workspace='showroom') }}" class="topbar-shortcut" aria-label="Showroom employees" title="Employees"><i class="bi bi-people" aria-hidden="true"></i><span class="topbar-shortcut-label">Staff</span></a>
               {% endif %}
               {% if is_super_admin or access_workspaces|length > 1 %}
-              <a href="{{ url_for('settings') }}" class="topbar-shortcut" aria-label="Settings" title="Settings"><i class="bi bi-gear" aria-hidden="true"></i></a>
+              <a href="{{ url_for('settings') }}" class="topbar-shortcut" aria-label="Settings" title="Settings"><i class="bi bi-gear" aria-hidden="true"></i><span class="topbar-shortcut-label">Settings</span></a>
               {% endif %}
             </nav>
             {% endif %}

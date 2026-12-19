@@ -100,7 +100,7 @@
 .topbar-shortcuts {
   display: flex;
   align-items: center;
-  gap: .35rem;
+  gap: .4rem;
   margin-left: .25rem;
   min-width: 0;
   overflow-x: auto;
@@ -108,18 +108,23 @@
 }
 .topbar-shortcuts::-webkit-scrollbar { display: none; }
 .topbar-shortcut {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem;
+  min-width: 54px;
+  min-height: 48px;
+  padding: .3rem .4rem;
   border: 1px solid #d7e8f7;
   border-radius: 8px;
   background: #f1f8ff;
   color: #3284c7;
-  font-size: .95rem;
   text-decoration: none;
   flex: 0 0 auto;
 }
+.topbar-shortcut i { font-size: 1.2rem; line-height: 1; }
+.topbar-shortcut-label { font-size: .62rem; line-height: 1; white-space: nowrap; }
 .topbar-shortcut:hover,
 .topbar-shortcut:focus-visible {
   background: #2879c7;
@@ -130,7 +135,9 @@
 /* Retain access to all quick links on narrow screens. */
 @media (max-width: 700px) {
   .topbar-shortcuts { gap: .2rem; margin-left: .1rem; }
-  .topbar-shortcut { width: 28px; height: 28px; }
+  .topbar-shortcut { min-width: 46px; min-height: 44px; padding: .25rem .3rem; }
+  .topbar-shortcut i { font-size: 1.1rem; }
+  .topbar-shortcut-label { font-size: .56rem; }
 }
 
 /* ---------- fabric design preview ---------- */
